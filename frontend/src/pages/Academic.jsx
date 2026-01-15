@@ -4,6 +4,7 @@ import { FiCalendar, FiPlus, FiEdit, FiTrash2, FiX, FiSearch, FiGrid, FiList } f
 const API_BASE = 'http://127.0.0.1:5001/api/academic-years'
 
 const Academic = () => {
+    const aaa = ''
     const [data, setData] = useState([])
     const [loading, setLoading] = useState(true)
     const [showModal, setShowModal] = useState(false)
