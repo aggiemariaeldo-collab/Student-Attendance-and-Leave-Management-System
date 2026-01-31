@@ -31,7 +31,7 @@ const Semester = () => {
             const result = await response.json()
             // Handle both array and object with data property
             if (Array.isArray(result)) {
-                setData(result)
+            setData(result)
             } else if (result && Array.isArray(result.data)) {
                 setData(result.data)
             } else {

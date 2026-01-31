@@ -14,7 +14,7 @@ CORS(app)
 # Database Configuration
 # Using XAMPP MySQL on port 3307
 DB_HOST = os.getenv("DB_HOST", "localhost")
-DB_PORT = int(os.getenv("DB_PORT", "3307"))  # XAMPP MySQL port
+DB_PORT = int(os.getenv("DB_PORT", "3306"))  # XAMPP MySQL port
 DB_USER = os.getenv("DB_USER", "root")
 # XAMPP MySQL has no password for root - force empty (ignore AMPPS password)
 DB_PASSWORD = ""  # XAMPP MySQL doesn't use password

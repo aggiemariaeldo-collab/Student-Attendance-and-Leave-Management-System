@@ -104,3 +104,6 @@ INSERT INTO tbl_faculty_course_allocation (
 (19, 7, 3, '2024-01-01', 'co-teacher', 'active');  -- Divya Pillai co-teaches Database Systems
 
 
+
+
+

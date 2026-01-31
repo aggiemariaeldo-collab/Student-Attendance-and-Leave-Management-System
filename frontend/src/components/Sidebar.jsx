@@ -23,8 +23,8 @@ const Sidebar = () => {
                 const userType = user?.userType || 'admin'
                 const response = await fetch(`http://127.0.0.1:5001/api/menus?user_type=${userType}`)
                 if (response.ok) {
-                    const data = await response.json()
-                    setMenus(data)
+                const data = await response.json()
+                setMenus(data)
                 } else {
                     // If API fails, use empty menus array
                     setMenus([])

@@ -96,3 +96,6 @@ INSERT INTO tbl_faculty_course_allocation (
 (2, 7, 3, '2024-01-01', 'primary', 'active');  -- Priya Sharma teaches Database Systems to MCA Batch 3
 
 
+
+
+
