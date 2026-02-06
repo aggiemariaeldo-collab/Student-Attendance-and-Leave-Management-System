@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { FiUsers, FiPlus, FiEdit, FiTrash2, FiX, FiClock, FiSearch, FiCalendar, FiGrid, FiList } from 'react-icons/fi'
 
 const API_BASE = 'http://127.0.0.1:5001/api/batches'
-
+const testvar = "test"
 const Batch = () => {
     const [data, setData] = useState([])
     const [loading, setLoading] = useState(true)
