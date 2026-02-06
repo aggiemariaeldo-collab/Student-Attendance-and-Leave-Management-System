@@ -26,10 +26,16 @@ INSERT INTO tbl_programs (department_id, program_name, program_code, degree_type
   (1, 'MCA', 'MCA2023', 'PG', 2.0, 4, 'Master of Computer Applications', 'active');
 
 -- Batches
-INSERT INTO tbl_batches (batch_name, start_year, expected_end_year, total_students, status) VALUES
-  ('BCA 2023 - 2026', 2023, 2026, 120, 'active'),
-  ('BBA 2023 - 2026', 2023, 2026, 95, 'active'),
-  ('MCA 2023 - 2025', 2023, 2025, 60, 'active');
+INSERT INTO tbl_batches (batch_name, start_year, expected_end_year, total_students, status, current_semester) VALUES
+  ('BCA 2023 - 2026', 2023, 2026, 120, 'active', 1),
+  ('BBA 2023 - 2026', 2023, 2026, 95, 'active', 2),
+  ('MCA 2023 - 2025', 2023, 2025, 60, 'active', 3);
+
+-- Classes
+INSERT INTO tbl_classes (class_name, batch_id, status) VALUES
+  ('BCA 2023 - Section A', 1, 'active'),
+  ('BBA 2023 - Section A', 2, 'active'),
+  ('MCA 2023 - Section A', 3, 'active');
 
 -- Batch ↔ Academic Year mapping
 -- Assuming academic_year_id: 1 = 2023-2024, 2 = 2024-2025

@@ -169,8 +169,15 @@ def create_batch():
         conn = get_db_connection()
         cursor = conn.cursor()
         cursor.execute(
-            "INSERT INTO tbl_batches (batch_name, start_year, expected_end_year, total_students, status) VALUES (%s, %s, %s, %s, %s)",
-            (data['batch_name'], data['start_year'], data.get('expected_end_year'), data.get('total_students', 0), data.get('status', 'active'))
+            "INSERT INTO tbl_batches (batch_name, start_year, expected_end_year, total_students, status, current_semester) VALUES (%s, %s, %s, %s, %s, %s)",
+            (
+                data['batch_name'],
+                data['start_year'],
+                data.get('expected_end_year'),
+                data.get('total_students', 0),
+                data.get('status', 'active'),
+                data.get('current_semester')
+            )
         )
         conn.commit()
         cursor.execute("SELECT * FROM tbl_batches WHERE batch_id = LAST_INSERT_ID()")
@@ -188,8 +195,16 @@ def update_batch(batch_id):
         conn = get_db_connection()
         cursor = conn.cursor()
         cursor.execute(
-            "UPDATE tbl_batches SET batch_name=%s, start_year=%s, expected_end_year=%s, total_students=%s, status=%s WHERE batch_id=%s",
-            (data['batch_name'], data['start_year'], data.get('expected_end_year'), data.get('total_students', 0), data.get('status', 'active'), batch_id)
+            "UPDATE tbl_batches SET batch_name=%s, start_year=%s, expected_end_year=%s, total_students=%s, status=%s, current_semester=%s WHERE batch_id=%s",
+            (
+                data['batch_name'],
+                data['start_year'],
+                data.get('expected_end_year'),
+                data.get('total_students', 0),
+                data.get('status', 'active'),
+                data.get('current_semester'),
+                batch_id
+            )
         )
         conn.commit()
         cursor.execute("SELECT * FROM tbl_batches WHERE batch_id = %s", (batch_id,))
@@ -210,6 +225,76 @@ def delete_batch(batch_id):
         cursor.close()
         conn.close()
         return jsonify({"message": "Batch deleted successfully"}), 200
+    except Exception as e:
+        return jsonify({"error": str(e)}), 400
+
+# ========== CLASS APIs ==========
+@app.route('/api/classes', methods=['GET'])
+def get_classes():
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT c.class_id, c.class_name, c.batch_id, c.status, c.created_at, c.updated_at, b.batch_name
+            FROM tbl_classes c
+            LEFT JOIN tbl_batches b ON c.batch_id = b.batch_id
+            ORDER BY b.batch_name, c.class_name
+        """)
+        data = cursor.fetchall()
+        cursor.close()
+        conn.close()
+        return jsonify(data), 200
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+@app.route('/api/classes', methods=['POST'])
+def create_class():
+    try:
+        data = request.get_json()
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute(
+            "INSERT INTO tbl_classes (class_name, batch_id, status) VALUES (%s, %s, %s)",
+            (data['class_name'], data['batch_id'], data.get('status', 'active'))
+        )
+        conn.commit()
+        cursor.execute("SELECT c.*, b.batch_name FROM tbl_classes c LEFT JOIN tbl_batches b ON c.batch_id = b.batch_id WHERE class_id = LAST_INSERT_ID()")
+        new_record = cursor.fetchone()
+        cursor.close()
+        conn.close()
+        return jsonify(new_record), 201
+    except Exception as e:
+        return jsonify({"error": str(e)}), 400
+
+@app.route('/api/classes/<int:class_id>', methods=['PUT'])
+def update_class(class_id):
+    try:
+        data = request.get_json()
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute(
+            "UPDATE tbl_classes SET class_name=%s, batch_id=%s, status=%s WHERE class_id=%s",
+            (data['class_name'], data['batch_id'], data.get('status', 'active'), class_id)
+        )
+        conn.commit()
+        cursor.execute("SELECT c.*, b.batch_name FROM tbl_classes c LEFT JOIN tbl_batches b ON c.batch_id = b.batch_id WHERE class_id = %s", (class_id,))
+        updated_record = cursor.fetchone()
+        cursor.close()
+        conn.close()
+        return jsonify(updated_record), 200
+    except Exception as e:
+        return jsonify({"error": str(e)}), 400
+
+@app.route('/api/classes/<int:class_id>', methods=['DELETE'])
+def delete_class(class_id):
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM tbl_classes WHERE class_id = %s", (class_id,))
+        conn.commit()
+        cursor.close()
+        conn.close()
+        return jsonify({"message": "Class deleted successfully"}), 200
     except Exception as e:
         return jsonify({"error": str(e)}), 400
 

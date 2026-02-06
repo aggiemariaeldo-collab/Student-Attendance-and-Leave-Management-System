@@ -42,10 +42,25 @@ CREATE TABLE IF NOT EXISTS tbl_batches (
     expected_end_year YEAR,
     total_students INT DEFAULT 0,
     status ENUM('active', 'inactive', 'completed') DEFAULT 'active',
+    current_semester INT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (batch_id),
     CHECK (expected_end_year >= start_year OR expected_end_year IS NULL)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Table 3a: tbl_classes
+CREATE TABLE IF NOT EXISTS tbl_classes (
+    class_id INT NOT NULL AUTO_INCREMENT,
+    class_name VARCHAR(50) NOT NULL,
+    batch_id INT NOT NULL,
+    status ENUM('active', 'inactive') DEFAULT 'active',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (class_id),
+    UNIQUE KEY uq_class_per_batch (batch_id, class_name),
+    FOREIGN KEY (batch_id) REFERENCES tbl_batches(batch_id) ON DELETE CASCADE,
+    INDEX idx_class_batch (batch_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Table 4: tbl_batches_academic
@@ -88,6 +103,12 @@ CREATE TABLE IF NOT EXISTS tbl_semesters (
     CHECK (semester_number > 0),
     CHECK (end_date > start_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+ALTER TABLE tbl_batches
+    ADD CONSTRAINT fk_batches_current_semester
+    FOREIGN KEY (current_semester) REFERENCES tbl_semesters(semester_id) ON DELETE SET NULL;
+
+CREATE INDEX idx_batches_current_semester ON tbl_batches(current_semester);
 
 -- Table 7: tbl_programs
 CREATE TABLE IF NOT EXISTS tbl_programs (
