@@ -1,0 +1,308 @@
+ .leave-page {
+     background-color: #f5f5f5;
+     min-height: 100vh;
+     padding: 0;
+ }
+
+ .leave-header {
+     margin-top: 20px;
+     margin-bottom: 10px;
+     display: flex;
+     justify-content: space-between;
+     align-items: center;
+     gap: 16px;
+ }
+
+ .leave-header h1 {
+     font-size: 24px;
+     font-weight: 700;
+     color: #111827;
+ }
+
+ .leave-header p {
+     margin: 4px 0 0;
+     color: #6b7280;
+     font-size: 14px;
+ }
+
+ .leave-header .leave-action-btn {
+     display: inline-flex;
+     align-items: center;
+     gap: 8px;
+     padding: 10px 18px;
+     border-radius: 8px;
+     border: none;
+     background-color: #2563eb;
+     color: #fff;
+     font-size: 14px;
+     font-weight: 600;
+     cursor: pointer;
+     transition: background-color 0.15s ease;
+ }
+
+ .leave-header .leave-action-btn:hover {
+     background-color: #1d4ed8;
+ }
+
+.leave-filters-bar {
+     background-color: #fff;
+     border-radius: 10px;
+     border: 1px solid #e5e7eb;
+     padding: 12px 16px;
+     display: flex;
+     align-items: flex-end;
+     gap: 16px;
+     margin-bottom: 16px;
+     box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+     flex-wrap: nowrap;
+     overflow-x: auto;
+}
+
+.leave-filter {
+     display: flex;
+     flex-direction: column;
+     min-width: 180px;
+}
+
+.leave-filter .filter-label {
+     font-size: 11px;
+     font-weight: 600;
+     text-transform: uppercase;
+     color: #6b7280;
+     margin-bottom: 4px;
+}
+
+.leave-filter input,
+.leave-filter select {
+     height: 36px;
+     border: 1px solid #d1d5db;
+     border-radius: 8px;
+     padding: 0 10px;
+     font-size: 13px;
+     color: #1f2937;
+     background-color: #fff;
+}
+
+.filter-input-wrapper {
+     position: relative;
+}
+
+.filter-input-wrapper .filter-icon {
+     position: absolute;
+     left: 8px;
+     top: 50%;
+     transform: translateY(-50%);
+     color: #9ca3af;
+     pointer-events: none;
+}
+
+.filter-input-wrapper input {
+     width: 220px;
+     padding-left: 28px;
+}
+
+ .leave-table-wrapper {
+     background-color: #fff;
+     border-radius: 14px;
+     border: 1px solid #e5e7eb;
+     overflow: hidden;
+     box-shadow: 0 10px 22px rgba(15, 23, 42, 0.08);
+ }
+
+ .leave-table {
+     width: 100%;
+     border-collapse: collapse;
+     font-size: 14px;
+ }
+
+ .leave-table th,
+ .leave-table td {
+     padding: 14px 16px;
+     border-bottom: 1px solid #f0f4f8;
+     text-align: left;
+ }
+
+ .leave-table th {
+     background-color: #f9fafb;
+     color: #6b7280;
+     font-size: 12px;
+     text-transform: uppercase;
+     letter-spacing: 0.05em;
+ }
+
+ .leave-table tbody tr:nth-child(odd) > td {
+     background-color: #fff;
+ }
+
+ .leave-table td.leave-group-empty {
+    background-color: #fafafa;
+    border-top-color: #eee;
+}
+
+.leave-table tbody tr:nth-child(even) > td {
+     background-color: #f7f9fc;
+ }
+
+ .leave-table .status-pill {
+     padding: 3px 10px;
+     border-radius: 999px;
+     font-size: 12px;
+     font-weight: 600;
+     display: inline-flex;
+     align-items: center;
+     justify-content: center;
+ }
+
+.status-pill.approved {
+    background-color: #d1fae5;
+    color: #065f46;
+}
+
+.status-pill.rejected {
+    background-color: #fee2e2;
+    color: #991b1b;
+}
+
+.status-pill.pending {
+    background-color: #fef3c7;
+    color: #92400e;
+}
+
+ .leave-modal-overlay {
+     position: fixed;
+     inset: 0;
+     background-color: rgba(15, 23, 42, 0.5);
+     display: flex;
+     align-items: center;
+     justify-content: center;
+     padding: 16px;
+     z-index: 999;
+ }
+
+ .leave-modal {
+     width: 100%;
+     max-width: 640px;
+     background-color: #fff;
+     border-radius: 14px;
+     overflow: hidden;
+     box-shadow: 0 18px 40px rgba(15, 23, 42, 0.25);
+ }
+
+ .leave-modal .modal-header {
+     display: flex;
+     align-items: center;
+     justify-content: space-between;
+     padding: 18px 24px;
+     background-color: #2563eb;
+     color: #fff;
+ }
+
+ .leave-modal-form {
+     padding: 24px;
+     display: flex;
+     flex-direction: column;
+     gap: 18px;
+ }
+
+ .leave-modal-form label {
+     display: block;
+     font-size: 13px;
+     font-weight: 600;
+     color: #374151;
+     margin-bottom: 6px;
+ }
+
+ .leave-modal-form select,
+ .leave-modal-form input,
+ .leave-modal-form textarea {
+     width: 100%;
+     border: 1px solid #d1d5db;
+     border-radius: 8px;
+     padding: 10px 12px;
+     font-size: 14px;
+     background-color: #fff;
+ }
+
+ .leave-modal-form textarea {
+     resize: vertical;
+     min-height: 110px;
+ }
+
+ .leave-modal-form .modal-actions {
+     display: flex;
+     justify-content: flex-end;
+     gap: 12px;
+ }
+
+ .leave-modal-form .modal-actions button {
+     border-radius: 8px;
+     padding: 10px 20px;
+     font-weight: 600;
+     font-size: 14px;
+     cursor: pointer;
+     border: none;
+     transition: background-color 0.15s ease;
+ }
+
+ .leave-modal-form .modal-actions .cancel-btn {
+     background-color: #f3f4f6;
+     color: #374151;
+ }
+
+ .leave-modal-form .modal-actions .cancel-btn:hover {
+     background-color: #e5e7eb;
+ }
+
+ .leave-modal-form .modal-actions .submit-btn {
+     background-color: #2563eb;
+     color: #fff;
+ }
+
+ .leave-modal-form .modal-actions .submit-btn:hover {
+     background-color: #1d4ed8;
+ }
+
+.leave-approve-btn {
+    background-color: #22c55e;
+    border: none;
+    color: #ffffff;
+    padding: 6px 16px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.leave-approve-btn:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+.leave-approve-btn:not(:disabled):hover {
+    background-color: #16a34a;
+    transform: translateY(-1px);
+}
+
+.leave-reject-btn {
+    background-color: #ef4444;
+    border: none;
+    color: #ffffff;
+    padding: 6px 16px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.leave-reject-btn:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+.leave-reject-btn:not(:disabled):hover {
+    background-color: #b91c1c;
+    transform: translateY(-1px);
+}
+

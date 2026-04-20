@@ -2,29 +2,140 @@ import { useState, useEffect } from 'react'
 import { FiLink, FiPlus, FiFileText, FiSearch, FiEdit, FiTrash2, FiX } from 'react-icons/fi'
 
 const API_BASE = 'http://127.0.0.1:5001/api/faculty-course-allocation'
+const FACULTY_API = 'http://127.0.0.1:5001/api/faculty'
+
+const DEPT_API = 'http://127.0.0.1:5001/api/departments'
+const PROG_API = 'http://127.0.0.1:5001/api/programs'
+const COURSE_API = 'http://127.0.0.1:5001/api/courses'
+const BATCH_API = 'http://127.0.0.1:5001/api/batches'
+const CLASS_API = 'http://127.0.0.1:5001/api/classes'
+const SEMESTER_API = 'http://127.0.0.1:5001/api/semesters'
+
+const coursesByBatchUrl = (batchId) => `http://127.0.0.1:5001/api/courses/by-batch/${batchId}`
 
 const FacultyCourseAllocation = () => {
     const [data, setData] = useState([])
     const [loading, setLoading] = useState(true)
     const [searchTerm, setSearchTerm] = useState('')
     const [selectedDepartment, setSelectedDepartment] = useState('all')
-    const [selectedSemester, setSelectedSemester] = useState('all')
-    const [selectedYear, setSelectedYear] = useState('2024')
+    const [selectedProgram, setSelectedProgram] = useState('all')
+    const [selectedCourse, setSelectedCourse] = useState('all')
     const [currentPage, setCurrentPage] = useState(1)
     const itemsPerPage = 9
     const [showModal, setShowModal] = useState(false)
     const [formData, setFormData] = useState({
         faculty_id: '',
+        department_id: '',
         program_id: '',
         course_id: '',
         batch_id: '',
-        department: 'Computer Science',
+        class_id: '',
+        semester_id: '',
         notes: ''
     })
+    const [filteredCourses, setFilteredCourses] = useState([])
+    const [faculties, setFaculties] = useState([])
+    const [departmentOptions, setDepartmentOptions] = useState([])
+    const [programOptions, setProgramOptions] = useState([])
+    const [courseOptions, setCourseOptions] = useState([])
+    const [batches, setBatches] = useState([])
+    const [classes, setClasses] = useState([])
+    const [semesters, setSemesters] = useState([])
+    const [coursesByBatch, setCoursesByBatch] = useState([])
+    const [loadingCoursesByBatch, setLoadingCoursesByBatch] = useState(false)
 
     useEffect(() => {
         fetchData()
+        fetchFaculties()
+        fetchMasters()
     }, [])
+
+    const fetchMasters = async () => {
+        try {
+            const [deptRes, progRes, courseRes] = await Promise.all([
+                fetch(DEPT_API),
+                fetch(PROG_API),
+                fetch(COURSE_API)
+            ])
+            const [deptData, progData, courseData] = await Promise.all([
+                deptRes.json(),
+                progRes.json(),
+                courseRes.json()
+            ])
+            const batchRes = await fetch(BATCH_API)
+            const batchData = await batchRes.json()
+            const classRes = await fetch(CLASS_API)
+            const classData = await classRes.json()
+            const semRes = await fetch(SEMESTER_API)
+            const semData = await semRes.json()
+            setDepartmentOptions(Array.isArray(deptData) ? deptData : [])
+            setProgramOptions(Array.isArray(progData) ? progData : [])
+            setCourseOptions(Array.isArray(courseData) ? courseData : [])
+            setBatches(Array.isArray(batchData) ? batchData : [])
+            setClasses(Array.isArray(classData) ? classData : [])
+            setSemesters(Array.isArray(semData) ? semData : [])
+        } catch (error) {
+            console.error('Error fetching master filters:', error)
+            setDepartmentOptions([])
+            setProgramOptions([])
+            setCourseOptions([])
+            setBatches([])
+            setClasses([])
+            setSemesters([])
+        }
+    }
+
+    const fetchFaculties = async () => {
+        try {
+            const response = await fetch(FACULTY_API)
+            if (response.ok) {
+                const result = await response.json()
+                setFaculties(Array.isArray(result) ? result : [])
+            } else {
+                setFaculties([])
+            }
+        } catch (error) {
+            console.error('Error fetching faculty list:', error)
+            setFaculties([])
+        }
+    }
+
+    useEffect(() => {
+        const batchId = formData.batch_id ? parseInt(formData.batch_id, 10) : null
+        if (!batchId) {
+            setCoursesByBatch([])
+            return
+        }
+        let cancelled = false
+        setLoadingCoursesByBatch(true)
+        fetch(coursesByBatchUrl(batchId))
+            .then((res) => res.json())
+            .then((arr) => {
+                if (!cancelled) setCoursesByBatch(Array.isArray(arr) ? arr : [])
+            })
+            .catch(() => { if (!cancelled) setCoursesByBatch([]) })
+            .finally(() => { if (!cancelled) setLoadingCoursesByBatch(false) })
+        return () => { cancelled = true }
+    }, [formData.batch_id])
+
+    useEffect(() => {
+        const deptId = formData.department_id ? parseInt(formData.department_id, 10) : null
+        const progId = formData.program_id ? parseInt(formData.program_id, 10) : null
+        const filtered = courseOptions.filter(course => {
+            const matchesDept = !deptId || course.department_id === deptId
+            const matchesProg = !progId || course.program_id === progId
+            return matchesDept && matchesProg
+        })
+        setFilteredCourses(filtered)
+        if (formData.course_id && !filtered.some(course => course.course_id === parseInt(formData.course_id, 10))) {
+            setFormData(prev => ({ ...prev, course_id: '' }))
+        }
+    }, [formData.department_id, formData.program_id, courseOptions])
+
+    const availableBatches = batches.filter(b => {
+        if (!formData.program_id) return true
+        return String(b.program_id) === String(formData.program_id)
+    })
 
     const fetchData = async () => {
         try {
@@ -43,6 +154,11 @@ const FacultyCourseAllocation = () => {
         }
     }
 
+    const availableClasses = classes.filter((cls) => {
+        if (!formData.batch_id) return true
+        return String(cls.batch_id) === String(formData.batch_id)
+    })
+
     // Filter data based on search and filters
     const filteredData = data.filter((item) => {
         const matchesSearch = 
@@ -52,10 +168,10 @@ const FacultyCourseAllocation = () => {
             (item.course_title && item.course_title.toLowerCase().includes(searchTerm.toLowerCase()))
         
         const matchesDepartment = selectedDepartment === 'all' || (item.department && item.department === selectedDepartment)
-        const matchesSemester = selectedSemester === 'all' || true // Add semester logic when API is connected
-        const matchesYear = selectedYear === 'all' || true // Add year logic when API is connected
+        const matchesProgram = selectedProgram === 'all' || (item.program_name && item.program_name === selectedProgram)
+        const matchesCourse = selectedCourse === 'all' || (item.course_code && item.course_code === selectedCourse)
         
-        return matchesSearch && matchesDepartment && matchesSemester && matchesYear
+        return matchesSearch && matchesDepartment && matchesProgram && matchesCourse
     })
 
     // Pagination
@@ -72,10 +188,13 @@ const FacultyCourseAllocation = () => {
     const handleAllocateCourse = () => {
         setFormData({
             faculty_id: '',
+            department_id: '',
             program_id: '',
             course_id: '',
-            department: 'Computer Science',
-            year: ''
+            batch_id: '',
+            class_id: '',
+            semester_id: '',
+            notes: ''
         })
         setShowModal(true)
     }
@@ -84,10 +203,13 @@ const FacultyCourseAllocation = () => {
         setShowModal(false)
         setFormData({
             faculty_id: '',
+            department_id: '',
             program_id: '',
             course_id: '',
-            department: 'Computer Science',
-            year: ''
+            batch_id: '',
+            class_id: '',
+            semester_id: '',
+            notes: ''
         })
     }
 
@@ -97,18 +219,24 @@ const FacultyCourseAllocation = () => {
             const response = await fetch(API_BASE, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    faculty_id: formData.faculty_id,
-                    course_id: formData.course_id,
-                    batch_id: formData.batch_id || 1,
-                    allocation_date: new Date().toISOString().split('T')[0],
-                    role: 'primary',
-                    status: 'active'
-                })
+                    body: JSON.stringify({
+                        faculty_id: formData.faculty_id,
+                        course_id: formData.course_id,
+                        batch_id: formData.batch_id || 1,
+                        department_id: formData.department_id ? parseInt(formData.department_id, 10) : null,
+                        program_id: formData.program_id ? parseInt(formData.program_id, 10) : null,
+                        class_id: formData.class_id ? parseInt(formData.class_id, 10) : null,
+                        semester_id: formData.semester_id ? parseInt(formData.semester_id, 10) : null,
+                        notes: formData.notes,
+                        allocation_date: new Date().toISOString().split('T')[0],
+                        role: 'primary',
+                        status: 'active'
+                    })
             })
             if (response.ok) {
                 setShowModal(false)
                 fetchData()
+                alert('Successfully added')
             } else {
                 const error = await response.json()
                 alert(error.error || 'Failed to save')
@@ -119,14 +247,18 @@ const FacultyCourseAllocation = () => {
         }
     }
 
-    const handleBulkUpload = () => {
-        // Will be implemented later
-        console.log('Bulk Upload clicked')
-    }
-
     const handleEdit = (item) => {
-        // Will be implemented when API is connected
-        console.log('Edit:', item)
+        setFormData({
+            faculty_id: item.faculty_id ? String(item.faculty_id) : '',
+            department_id: item.department_id ? String(item.department_id) : '',
+            program_id: item.program_id ? String(item.program_id) : '',
+            course_id: item.course_id ? String(item.course_id) : '',
+            batch_id: item.batch_id ? String(item.batch_id) : '',
+            class_id: item.class_id ? String(item.class_id) : '',
+            semester_id: item.semester_id ? String(item.semester_id) : '',
+            notes: item.notes || ''
+        })
+        setShowModal(true)
     }
 
     const handleRemove = async (item) => {
@@ -165,59 +297,40 @@ const FacultyCourseAllocation = () => {
     return (
         <div className="w-full" style={{ backgroundColor: '#f5f5f5', minHeight: 'calc(100vh - 128px)', paddingTop: '24px' }}>
             {/* Header */}
-            <div className="mb-6" style={{ marginTop: '20px', marginBottom: '20px' }}>
-                <h1 className="text-2xl font-bold text-gray-800 flex items-center gap-2" style={{ fontSize: '24px', fontWeight: 700, color: '#1f2937' }}>
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3" style={{ marginTop: '20px', marginBottom: '20px' }}>
+                <div className="flex items-center gap-2">
                     <FiLink className="text-blue-600" size={24} />
-                    Faculty Course Allocation
-                </h1>
-            </div>
-
-            {/* Action Buttons */}
-            <div className="mb-6 flex items-center gap-3">
-                <button
-                    type="button"
-                    onClick={handleAllocateCourse}
-                    className="inline-flex items-center justify-center px-4 py-2 rounded-md text-sm font-medium transition-colors"
-                    style={{
-                        height: '40px',
-                        minWidth: '140px',
-                        backgroundColor: '#2563EB',
-                        color: '#FFFFFF',
-                        border: 'none'
-                    }}
-                    onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#1D4ED8')}
-                    onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#2563EB')}
-                >
-                    <FiPlus size={18} style={{ marginRight: '8px' }} />
-                    Allocate Course
-                </button>
-                <button
-                    type="button"
-                    onClick={handleBulkUpload}
-                    className="inline-flex items-center justify-center px-4 py-2 rounded-md text-sm font-medium transition-colors"
-                    style={{
-                        height: '40px',
-                        minWidth: '140px',
-                        backgroundColor: '#FFFFFF',
-                        color: '#374151',
-                        border: '1px solid #e5e7eb'
-                    }}
-                    onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#f9fafb')}
-                    onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#FFFFFF')}
-                >
-                    <FiFileText size={18} style={{ marginRight: '8px' }} />
-                    Bulk Upload
-                </button>
+                    <h1 className="text-2xl font-bold text-gray-800" style={{ fontSize: '24px', fontWeight: 700, color: '#1f2937' }}>
+                        Faculty Course Allocation
+                    </h1>
+                </div>
+                <div className="flex items-center gap-2">
+                    <button
+                        type="button"
+                        onClick={handleAllocateCourse}
+                        className="inline-flex items-center justify-center px-4 py-2 rounded-md text-sm font-medium transition-colors"
+                        style={{
+                            height: '40px',
+                            minWidth: '140px',
+                            backgroundColor: '#2563EB',
+                            color: '#FFFFFF',
+                            border: 'none'
+                        }}
+                        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#1D4ED8')}
+                        onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#2563EB')}
+                    >
+                        <FiPlus size={18} style={{ marginRight: '8px' }} />
+                        Allocate Course
+                    </button>
+                </div>
             </div>
 
             {/* Filter and Search Bar */}
             <div className="bg-white rounded-lg shadow-sm mb-6" style={{ padding: '16px', border: '1px solid #e5e7eb' }}>
-                <div className="flex items-center gap-4 flex-wrap">
+                <div className="flex flex-wrap items-end gap-4">
                     {/* Department Dropdown */}
-                    <div className="flex items-center gap-2">
-                        <label className="text-sm font-medium text-gray-700" style={{ whiteSpace: 'nowrap' }}>
-                            Department:
-                        </label>
+                    <div className="flex flex-col gap-1">
+                        <span className="text-xs font-medium text-gray-500">Department</span>
                         <select
                             value={selectedDepartment}
                             onChange={(e) => setSelectedDepartment(e.target.value)}
@@ -231,19 +344,20 @@ const FacultyCourseAllocation = () => {
                             }}
                         >
                             <option value="all">All Departments</option>
-                            <option value="Spring 2024">Spring 2024</option>
-                            <option value="Fall 2024">Fall 2024</option>
+                            {departmentOptions.map((dept) => (
+                                <option key={dept.department_id} value={dept.department_name}>
+                                    {dept.department_name}
+                                </option>
+                            ))}
                         </select>
                     </div>
 
-                    {/* Semester Dropdown */}
-                    <div className="flex items-center gap-2">
-                        <label className="text-sm font-medium text-gray-700" style={{ whiteSpace: 'nowrap' }}>
-                            Semester:
-                        </label>
+                    {/* Program Dropdown */}
+                    <div className="flex flex-col gap-1">
+                        <span className="text-xs font-medium text-gray-500">Program</span>
                         <select
-                            value={selectedSemester}
-                            onChange={(e) => setSelectedSemester(e.target.value)}
+                            value={selectedProgram}
+                            onChange={(e) => setSelectedProgram(e.target.value)}
                             className="border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                             style={{
                                 padding: '8px 12px',
@@ -253,54 +367,89 @@ const FacultyCourseAllocation = () => {
                                 backgroundColor: '#FFFFFF'
                             }}
                         >
-                            <option value="all">All Semesters</option>
-                            <option value="1">Semester 1</option>
-                            <option value="2">Semester 2</option>
+                            <option value="all">All Programs</option>
+                            {programOptions
+                                .filter((prog) =>
+                                    selectedDepartment === 'all'
+                                        ? true
+                                        : prog.department_id === departmentOptions.find(
+                                            (dept) => dept.department_name === selectedDepartment
+                                        )?.department_id
+                                )
+                                .map((prog) => (
+                                    <option key={prog.program_id} value={prog.program_name}>
+                                        {prog.program_name}
+                                    </option>
+                                ))}
                         </select>
                     </div>
 
-                    {/* Year Dropdown */}
-                    <div className="flex items-center gap-2">
-                        <label className="text-sm font-medium text-gray-700" style={{ whiteSpace: 'nowrap' }}>
-                            Year:
-                        </label>
+                    {/* Course Dropdown */}
+                    <div className="flex flex-col gap-1">
+                        <span className="text-xs font-medium text-gray-500">Course</span>
                         <select
-                            value={selectedYear}
-                            onChange={(e) => setSelectedYear(e.target.value)}
+                            value={selectedCourse}
+                            onChange={(e) => setSelectedCourse(e.target.value)}
                             className="border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                             style={{
                                 padding: '8px 12px',
                                 height: '36px',
                                 fontSize: '14px',
-                                minWidth: '120px',
+                                minWidth: '160px',
                                 backgroundColor: '#FFFFFF'
                             }}
                         >
-                            <option value="2024">2024</option>
-                            <option value="2023">2023</option>
-                            <option value="2025">2025</option>
+                            <option value="all">All Courses</option>
+                            {courseOptions
+                                .filter((course) => {
+                                    if (selectedDepartment !== 'all') {
+                                        const deptId = departmentOptions.find(
+                                            (dept) => dept.department_name === selectedDepartment
+                                        )?.department_id
+                                        if (deptId && course.department_id !== deptId) {
+                                            return false
+                                        }
+                                    }
+                                    if (selectedProgram !== 'all') {
+                                        const prog = programOptions.find(
+                                            (p) => p.program_name === selectedProgram
+                                        )
+                                        if (prog && course.program_id !== prog.program_id) {
+                                            return false
+                                        }
+                                    }
+                                    return true
+                                })
+                                .map((course) => (
+                                    <option key={course.course_id} value={course.course_code}>
+                                        {course.course_code}
+                                    </option>
+                                ))}
                         </select>
                     </div>
 
                     {/* Search Input */}
-                    <div className="relative flex-1" style={{ minWidth: '200px' }}>
-                        <FiSearch
-                            className="absolute top-1/2 transform -translate-y-1/2 text-gray-400"
-                            style={{ fontSize: '18px', left: '12px', pointerEvents: 'none' }}
-                        />
-                        <input
-                            type="text"
-                            placeholder="Search"
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                            className="w-full border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                            style={{
-                                height: '36px',
-                                paddingLeft: '40px',
-                                paddingRight: '12px',
-                                fontSize: '14px'
-                            }}
-                        />
+                    <div className="flex flex-col gap-1" style={{ minWidth: '200px' }}>
+                        <span className="text-xs font-medium text-gray-500">Search</span>
+                        <div className="relative">
+                            <FiSearch
+                                className="absolute top-1/2 transform -translate-y-1/2 text-gray-400"
+                                style={{ fontSize: '18px', left: '12px', pointerEvents: 'none' }}
+                            />
+                            <input
+                                type="text"
+                                placeholder="Search"
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                className="w-full border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                style={{
+                                    height: '36px',
+                                    paddingLeft: '40px',
+                                    paddingRight: '12px',
+                                    fontSize: '14px'
+                                }}
+                            />
+                        </div>
                     </div>
 
                     {/* Filter Button */}
@@ -318,6 +467,7 @@ const FacultyCourseAllocation = () => {
                         onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#1e40af')}
                         onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#1e3a8a')}
                     >
+                        <FiSearch />
                         Filter
                     </button>
                 </div>
@@ -335,9 +485,12 @@ const FacultyCourseAllocation = () => {
                                 <th className="px-6 py-3 text-left font-medium text-gray-600" style={{ fontSize: '14px', fontWeight: 600 }}>
                                     Course Code
                                 </th>
-                                <th className="px-6 py-3 text-left font-medium text-gray-600" style={{ fontSize: '14px', fontWeight: 600 }}>
-                                    Course Title
-                                </th>
+                            <th className="px-6 py-3 text-left font-medium text-gray-600" style={{ fontSize: '14px', fontWeight: 600 }}>
+                                Course Title
+                            </th>
+                            <th className="px-6 py-3 text-left font-medium text-gray-600" style={{ fontSize: '14px', fontWeight: 600 }}>
+                                Program
+                            </th>
                                 <th className="px-6 py-3 text-left font-medium text-gray-600" style={{ fontSize: '14px', fontWeight: 600 }}>
                                     Department
                                 </th>
@@ -374,6 +527,9 @@ const FacultyCourseAllocation = () => {
                                         </td>
                                         <td className="px-6 text-gray-700" style={{ fontSize: '14px', paddingTop: '16px', paddingBottom: '16px' }}>
                                             {item.course_title || 'N/A'}
+                                        </td>
+                                        <td className="px-6 text-gray-700" style={{ fontSize: '14px', paddingTop: '16px', paddingBottom: '16px' }}>
+                                            {item.program_name || 'N/A'}
                                         </td>
                                         <td className="px-6 text-gray-700" style={{ fontSize: '14px', paddingTop: '16px', paddingBottom: '16px' }}>
                                             {item.department || 'N/A'}
@@ -517,7 +673,7 @@ const FacultyCourseAllocation = () => {
                                     color: '#ffffff'
                                 }}
                             >
-                                Allocate Course
+                                Faculty Course
                             </h2>
                             <button
                                 type="button"
@@ -541,6 +697,148 @@ const FacultyCourseAllocation = () => {
                         
                         {/* Form Body */}
                         <form onSubmit={handleSubmit} style={{ padding: '20px 24px' }}>
+                            {/* Department + Program */}
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '16px' }}>
+                                <div>
+                                    <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
+                                        Department
+                                    </label>
+                                    <select
+                                        required
+                                        value={formData.department_id}
+                                        onChange={(e) =>
+                                            setFormData({ ...formData, department_id: e.target.value })
+                                        }
+                                        className="w-full border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all form-input"
+                                        style={{ padding: '10px 14px', height: '44px', fontSize: '14px' }}
+                                    >
+                                        <option value="">- Select Department -</option>
+                                        {departmentOptions.map((dept) => (
+                                            <option key={dept.department_id} value={dept.department_id}>
+                                                {dept.department_name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
+                                        Program
+                                    </label>
+                                    <select
+                                        required
+                                        value={formData.program_id}
+                                        onChange={(e) =>
+                                            setFormData({ ...formData, program_id: e.target.value })
+                                        }
+                                        className="w-full border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all form-input"
+                                        style={{ padding: '10px 14px', height: '44px', fontSize: '14px' }}
+                                    >
+                                        <option value="">- Select Program -</option>
+                                        {programOptions
+                                            .filter((prog) =>
+                                                !formData.department_id
+                                                    ? true
+                                                    : prog.department_id === parseInt(formData.department_id, 10)
+                                            )
+                                            .map((prog) => (
+                                                <option key={prog.program_id} value={prog.program_id}>
+                                                    {prog.program_name}
+                                                </option>
+                                            ))}
+                                    </select>
+                                </div>
+                            </div>
+
+                            {/* Select Batch - before Course so courses are filtered by batch's semester */}
+                            <div style={{ marginBottom: '16px' }}>
+                                <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
+                                    Select Batch
+                                </label>
+                                <select
+                                    required
+                                    value={formData.batch_id}
+                                    onChange={(e) => setFormData({ ...formData, batch_id: e.target.value, course_id: '' })}
+                                    className="w-full border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all form-input"
+                                    style={{ padding: '10px 14px', height: '44px', fontSize: '14px' }}
+                                >
+                                    <option value="">- Select Batch -</option>
+                                    {availableBatches.map((batch) => (
+                                        <option key={batch.batch_id} value={batch.batch_id}>
+                                            {batch.batch_name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            {/* Select Course - only courses for selected batch's semester */}
+                            <div style={{ marginBottom: '16px' }}>
+                                <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
+                                    Select Course
+                                </label>
+                                <select
+                                    required
+                                    value={formData.course_id}
+                                    onChange={(e) => setFormData({ ...formData, course_id: e.target.value })}
+                                    className="w-full border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all form-input"
+                                    style={{ padding: '10px 14px', height: '44px', fontSize: '14px' }}
+                                    disabled={!formData.batch_id || loadingCoursesByBatch}
+                                >
+                                    <option value="">
+                                        {!formData.batch_id
+                                            ? '- Select Batch first -'
+                                            : loadingCoursesByBatch
+                                                ? 'Loading courses...'
+                                                : '- Select Course -'}
+                                    </option>
+                                    {coursesByBatch.map((course) => (
+                                        <option key={course.course_id} value={course.course_id}>
+                                            {course.course_code} - {course.course_title}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            {/* Class and Semester */}
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '16px' }}>
+                                <div>
+                                    <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
+                                        Class
+                                    </label>
+                                    <select
+                                        required
+                                        value={formData.class_id}
+                                        onChange={(e) => setFormData({ ...formData, class_id: e.target.value })}
+                                        className="w-full border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all form-input"
+                                        style={{ padding: '10px 14px', height: '44px', fontSize: '14px' }}
+                                    >
+                                        <option value="">- Select Class -</option>
+                                        {availableClasses.map((cls) => (
+                                            <option key={cls.class_id} value={cls.class_id}>
+                                                {cls.class_name} {cls.batch_name ? `(${cls.batch_name})` : ''}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
+                                        Semester
+                                    </label>
+                                    <select
+                                        value={formData.semester_id}
+                                        onChange={(e) => setFormData({ ...formData, semester_id: e.target.value })}
+                                        className="w-full border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all form-input"
+                                        style={{ padding: '10px 14px', height: '44px', fontSize: '14px' }}
+                                    >
+                                        <option value="">- Select Semester (Optional) -</option>
+                                        {semesters.map((sem) => (
+                                            <option key={sem.semester_id} value={sem.semester_id}>
+                                                {sem.semester_name || `Semester ${sem.semester_number}`}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            </div>
+
                             {/* Select Faculty */}
                             <div style={{ marginBottom: '16px' }}>
                                 <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
@@ -554,70 +852,11 @@ const FacultyCourseAllocation = () => {
                                     style={{ padding: '10px 14px', height: '44px', fontSize: '14px' }}
                                 >
                                     <option value="">- Select Faculty -</option>
-                                    <option value="1">Dr. Jessica Brown</option>
-                                    <option value="2">Prof. Michael Clark</option>
-                                    <option value="3">Dr. Sarah Lee</option>
-                                    <option value="4">Dr. David Miller</option>
-                                    <option value="5">Prof. Emily Davis</option>
-                                </select>
-                            </div>
-
-                            {/* Program */}
-                            <div style={{ marginBottom: '16px' }}>
-                                <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
-                                    Program
-                                </label>
-                                <select
-                                    required
-                                    value={formData.program_id}
-                                    onChange={(e) => setFormData({ ...formData, program_id: e.target.value })}
-                                    className="w-full border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all form-input"
-                                    style={{ padding: '10px 14px', height: '44px', fontSize: '14px' }}
-                                >
-                                    <option value="">- Select Program -</option>
-                                    <option value="1">Computer Science</option>
-                                    <option value="2">Electrical Engineering</option>
-                                    <option value="3">Mechanical Engineering</option>
-                                    <option value="4">Business Administration</option>
-                                </select>
-                            </div>
-
-                            {/* Select Course */}
-                            <div style={{ marginBottom: '16px' }}>
-                                <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
-                                    Select Course
-                                </label>
-                                <select
-                                    required
-                                    value={formData.course_id}
-                                    onChange={(e) => setFormData({ ...formData, course_id: e.target.value })}
-                                    className="w-full border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all form-input"
-                                    style={{ padding: '10px 14px', height: '44px', fontSize: '14px' }}
-                                >
-                                    <option value="">- Select Course -</option>
-                                    <option value="1">CSE101 - Introduction to Programming</option>
-                                    <option value="2">MAT202 - Advanced Calculus</option>
-                                    <option value="3">ENG150 - English Literature</option>
-                                    <option value="4">PHY301 - Physics II</option>
-                                </select>
-                            </div>
-
-                            {/* Department */}
-                            <div style={{ marginBottom: '16px' }}>
-                                <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
-                                    Department
-                                </label>
-                                <select
-                                    required
-                                    value={formData.department}
-                                    onChange={(e) => setFormData({ ...formData, department: e.target.value })}
-                                    className="w-full border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all form-input"
-                                    style={{ padding: '10px 14px', height: '44px', fontSize: '14px' }}
-                                >
-                                    <option value="Computer Science">Computer Science</option>
-                                    <option value="Electrical Engineering">Electrical Engineering</option>
-                                    <option value="Mechanical Engineering">Mechanical Engineering</option>
-                                    <option value="Business Administration">Business Administration</option>
+                                    {faculties.map((faculty) => (
+                                        <option key={faculty.faculty_id} value={faculty.faculty_id}>
+                                            {faculty.first_name} {faculty.last_name}
+                                        </option>
+                                    ))}
                                 </select>
                             </div>
 
@@ -627,8 +866,8 @@ const FacultyCourseAllocation = () => {
                                     Notes
                                 </label>
                                 <textarea
-                                    value={formData.year}
-                                    onChange={(e) => setFormData({ ...formData, year: e.target.value })}
+                                    value={formData.notes}
+                                    onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
                                     className="w-full border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all form-input"
                                     placeholder="Enter any notes here..."
                                     style={{ 

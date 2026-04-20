@@ -82,6 +82,7 @@ const Academic = () => {
             if (response.ok) {
                 setShowModal(false)
                 fetchData()
+                alert(editingItem ? 'Successfully updated' : 'Successfully added')
             } else {
                 const error = await response.json()
                 alert(error.error || 'Failed to save')

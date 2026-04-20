@@ -1,11 +1,17 @@
 import { useState, useEffect } from 'react'
+import { useAuth } from '../context/AuthContext'
 import { FiUsers, FiPlus, FiEdit, FiTrash2, FiX, FiClock, FiSearch, FiCalendar, FiGrid, FiList } from 'react-icons/fi'
 
 const API_BASE = 'http://127.0.0.1:5001/api/batches'
 const testvar = "test"
 const Batch = () => {
+    const { user } = useAuth()
+    const userType = (user?.userType || '').toLowerCase()
+    const isStaff = userType === 'staff'
+    const coordinatorDeptId = user?.departmentId || user?.department_id || null
     const [data, setData] = useState([])
     const [loading, setLoading] = useState(true)
+    const [semesters, setSemesters] = useState([])
     const [showModal, setShowModal] = useState(false)
     const [editingItem, setEditingItem] = useState(null)
     const [searchTerm, setSearchTerm] = useState('')
@@ -16,12 +22,24 @@ const Batch = () => {
         start_year: '',
         expected_end_year: '',
         total_students: 0,
+        current_semester: '',
         status: 'active'
     })
 
     useEffect(() => {
         fetchData()
+        fetchSemesters()
     }, [])
+
+    const fetchSemesters = async () => {
+        try {
+            const res = await fetch('http://127.0.0.1:5001/api/semesters')
+            const js = await res.json()
+            setSemesters(Array.isArray(js) ? js : [])
+        } catch (err) {
+            console.error('Error fetching semesters:', err)
+        }
+    }
 
     const fetchData = async () => {
         try {
@@ -30,9 +48,18 @@ const Batch = () => {
 
             // Expect API to return an array of batches
             if (Array.isArray(result)) {
-                setData(result)
+                const base = result
+                // For batch coordinators (staff), restrict to batches in their department
+                const filtered = isStaff && coordinatorDeptId
+                    ? base.filter(b => String(b.department_id) === String(coordinatorDeptId))
+                    : base
+                setData(filtered)
             } else if (result && Array.isArray(result.data)) {
-                setData(result.data)
+                const base = result.data
+                const filtered = isStaff && coordinatorDeptId
+                    ? base.filter(b => String(b.department_id) === String(coordinatorDeptId))
+                    : base
+                setData(filtered)
             } else {
                 console.error('Unexpected batches API response:', result)
                 setData([])
@@ -47,7 +74,7 @@ const Batch = () => {
 
     const handleCreate = () => {
         setEditingItem(null)
-        setFormData({ batch_name: '', start_year: '', expected_end_year: '', total_students: 0, status: 'active' })
+        setFormData({ batch_name: '', start_year: '', expected_end_year: '', total_students: 0, current_semester: '', status: 'active' })
         setShowModal(true)
     }
 
@@ -58,6 +85,7 @@ const Batch = () => {
             start_year: item.start_year || '',
             expected_end_year: item.expected_end_year || '',
             total_students: item.total_students || 0,
+            current_semester: item.current_semester || '',
             status: item.status || 'active'
         })
         setShowModal(true)
@@ -94,6 +122,7 @@ const Batch = () => {
             if (response.ok) {
                 setShowModal(false)
                 fetchData()
+                alert(editingItem ? 'Successfully updated' : 'Successfully added')
             } else {
                 const error = await response.json()
                 alert(error.error || 'Failed to save')
@@ -194,17 +223,18 @@ const Batch = () => {
                         <FiList size={16} />
                     </button>
 
-                    {/* Add Batch button */}
+                    {/* Add Batch button - admin only */}
+                    {(user?.userType || '').toLowerCase() === 'admin' && (
                     <button
                         type="button"
                         onClick={() => {
-                            // Explicitly open the Add Batch popup
                             setEditingItem(null)
                             setFormData({
                                 batch_name: '',
                                 start_year: '',
                                 expected_end_year: '',
                                 total_students: 0,
+                                current_semester: '',
                                 status: 'active'
                             })
                             setShowModal(true)
@@ -215,13 +245,15 @@ const Batch = () => {
                             minWidth: '120px',
                             backgroundColor: '#2563EB',
                             color: '#FFFFFF',
-                            border: 'none'
+                            border: 'none',
+                            cursor: 'pointer'
                         }}
                         onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#1D4ED8')}
                         onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#2563EB')}
                     >
                         Add Batch
                     </button>
+                    )}
                 </div>
             </div>
 
@@ -256,7 +288,10 @@ const Batch = () => {
                                     className="text-sm text-gray-700 mb-3"
                                     style={{ fontSize: '14px', marginTop: '8px' }}
                                 >
-                                    Semester {semesterStart} - {semesterEnd}
+                                    <span className="font-medium">Current Sem: </span>
+                                    {item.current_semester
+                                        ? (semesters.find(s => Number(s.semester_id) === Number(item.current_semester))?.semester_number ?? item.current_semester)
+                                        : 'N/A'}
                                 </p>
 
                                 {/* Total Students with Calendar Icon */}
@@ -311,6 +346,7 @@ const Batch = () => {
                                 <th className="px-4 py-2 text-left font-medium text-gray-600">Batch</th>
                                 <th className="px-4 py-2 text-left font-medium text-gray-600">Years</th>
                                 <th className="px-4 py-2 text-left font-medium text-gray-600">Total Students</th>
+                                <th className="px-4 py-2 text-left font-medium text-gray-600">Semester</th>
                                 <th className="px-4 py-2 text-left font-medium text-gray-600">Status</th>
                                 <th className="px-4 py-2 text-right font-medium text-gray-600">Actions</th>
                             </tr>
@@ -341,6 +377,11 @@ const Batch = () => {
                                         </td>
                                         <td className="px-4 py-2 text-gray-700" style={{ fontSize: '14px' }}>
                                             {item.total_students || 0}
+                                        </td>
+                                        <td className="px-4 py-2 text-gray-700" style={{ fontSize: '14px' }}>
+                                            {item.current_semester
+                                                ? (semesters.find(s => Number(s.semester_id) === Number(item.current_semester))?.semester_number ?? item.current_semester)
+                                                : 'N/A'}
                                         </td>
                                         <td className="px-4 py-2">
                                             <span
@@ -515,6 +556,26 @@ const Batch = () => {
                                     placeholder="Enter total students"
                                     style={{ padding: '10px 14px', height: '44px', fontSize: '14px' }}
                                 />
+                            </div>
+                            
+                            {/* Current Semester */}
+                            <div style={{ marginBottom: '16px' }}>
+                                <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
+                                    Current Semester
+                                </label>
+                                <select
+                                    value={formData.current_semester || ''}
+                                    onChange={(e) => setFormData({ ...formData, current_semester: e.target.value === '' ? '' : parseInt(e.target.value) })}
+                                    className="w-full border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all form-input bg-white"
+                                    style={{ padding: '10px 14px', height: '44px', fontSize: '14px' }}
+                                >
+                                    <option value="">Select Semester (Optional)</option>
+                                    {semesters.map((s) => (
+                                        <option key={s.semester_id} value={s.semester_id}>
+                                            {s.semester_number} {s.semester_name ? `- ${s.semester_name}` : ''}
+                                        </option>
+                                    ))}
+                                </select>
                             </div>
                             
                             {/* Status */}

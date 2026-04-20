@@ -1,7 +1,11 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { FiUserPlus, FiPlus, FiFileText, FiSearch, FiEdit, FiTrash2, FiX } from 'react-icons/fi'
 
 const API_BASE = 'http://127.0.0.1:5001/api/batch-coordinator-allocation'
+const PROG_API = 'http://127.0.0.1:5001/api/programs'
+const BATCH_API = 'http://127.0.0.1:5001/api/batches'
+const FACULTY_API = 'http://127.0.0.1:5001/api/faculty'
+const CLASS_API = 'http://127.0.0.1:5001/api/classes'
 
 const BatchCoordinatorAllocation = () => {
     const [data, setData] = useState([])
@@ -13,23 +17,67 @@ const BatchCoordinatorAllocation = () => {
     const [showModal, setShowModal] = useState(false)
     const [formData, setFormData] = useState({
         batch_id: '',
-        semester_id: '',
+        class_id: '',
         program_id: '',
         faculty_id: '',
         academic_year_id: '',
         notes: ''
     })
+    const [editingItem, setEditingItem] = useState(null)
+    const [programs, setPrograms] = useState([])
+    const [batches, setBatches] = useState([])
+    const [faculties, setFaculties] = useState([])
+    const [classes, setClasses] = useState([])
+    const availableModalClasses = useMemo(() => {
+        if (!formData.batch_id) {
+            return []
+        }
+        return classes.filter((cls) => String(cls.batch_id) === String(formData.batch_id))
+    }, [classes, formData.batch_id])
 
     useEffect(() => {
         fetchData()
+        fetchMasters()
     }, [])
+
+    const fetchMasters = async () => {
+        try {
+            const [progRes, batchRes, facultyRes, classRes] = await Promise.all([
+                fetch(PROG_API),
+                fetch(BATCH_API),
+                fetch(FACULTY_API),
+                fetch(CLASS_API)
+            ])
+            const [progData, batchData, facultyData, classData] = await Promise.all([
+                progRes.json(),
+                batchRes.json(),
+                facultyRes.json(),
+                classRes.json()
+            ])
+            setPrograms(Array.isArray(progData) ? progData.filter(p => p.status === 'active') : [])
+            setBatches(Array.isArray(batchData) ? batchData.filter(b => b.status === 'active') : [])
+            setFaculties(Array.isArray(facultyData) ? facultyData.filter(f => f.status === 'active') : [])
+            setClasses(Array.isArray(classData) ? classData : [])
+        } catch (error) {
+            console.error('Error fetching masters:', error)
+            setPrograms([])
+            setBatches([])
+            setFaculties([])
+            setClasses([])
+        }
+    }
 
     const fetchData = async () => {
         try {
             const response = await fetch(API_BASE)
             if (response.ok) {
                 const result = await response.json()
-                setData(Array.isArray(result) ? result : [])
+                if (Array.isArray(result)) {
+                    const sorted = [...result].sort((a, b) => (b.coordinator_allocation_id || 0) - (a.coordinator_allocation_id || 0))
+                    setData(sorted)
+                } else {
+                    setData([])
+                }
             } else {
                 setData([])
             }
@@ -42,12 +90,32 @@ const BatchCoordinatorAllocation = () => {
     }
 
     // Filter data based on search and filters
+    const getSemesterLabel = (item) => {
+        if (item.semester_name) {
+            const number = item.semester_number || item.batch_current_semester
+            return number ? `Semester ${number} - ${item.semester_name}` : item.semester_name
+        }
+
+        if (item.semester) {
+            return item.semester
+        }
+
+        if (item.batch_current_semester) {
+            return `Semester ${item.batch_current_semester}`
+        }
+
+        return 'N/A'
+    }
+
     const filteredData = data.filter((item) => {
+        const searchValue = searchTerm.toLowerCase()
+        const semesterLabel = getSemesterLabel(item).toLowerCase()
         const matchesSearch = 
             searchTerm === '' ||
-            (item.batch_name && item.batch_name.toLowerCase().includes(searchTerm.toLowerCase())) ||
-            (item.semester && item.semester.toLowerCase().includes(searchTerm.toLowerCase())) ||
-            (item.faculty_name && item.faculty_name.toLowerCase().includes(searchTerm.toLowerCase()))
+            (item.batch_name && item.batch_name.toLowerCase().includes(searchValue)) ||
+            semesterLabel.includes(searchValue) ||
+            (item.faculty_name && item.faculty_name.toLowerCase().includes(searchValue)) ||
+            (item.program && item.program.toLowerCase().includes(searchValue))
         
         const matchesProgram = selectedProgram === 'all' || (item.program && item.program === selectedProgram)
         
@@ -68,11 +136,13 @@ const BatchCoordinatorAllocation = () => {
     const handleAllocateCoordinator = () => {
         setFormData({
             batch_id: '',
-            semester_id: '',
+            class_id: '',
             program_id: '',
             faculty_id: '',
+            academic_year_id: '',
             notes: ''
         })
+        setEditingItem(null)
         setShowModal(true)
     }
 
@@ -80,30 +150,42 @@ const BatchCoordinatorAllocation = () => {
         setShowModal(false)
         setFormData({
             batch_id: '',
-            semester_id: '',
+            class_id: '',
             program_id: '',
             faculty_id: '',
+            academic_year_id: '',
             notes: ''
         })
+        setEditingItem(null)
     }
 
     const handleSubmit = async (e) => {
         e.preventDefault()
         try {
-            const response = await fetch(API_BASE, {
-                method: 'POST',
+            const { method, url } = editingItem
+                ? { method: 'PUT', url: `${API_BASE}/${editingItem.coordinator_allocation_id}` }
+                : { method: 'POST', url: API_BASE }
+
+            const payload = {
+                faculty_id: formData.faculty_id,
+                batch_id: parseInt(formData.batch_id, 10),
+                class_id: formData.class_id ? parseInt(formData.class_id, 10) : null,
+                academic_year_id: formData.academic_year_id || 1,
+                program_id: formData.program_id,
+                notes: formData.notes,
+                status: 'active'
+            }
+
+            const response = await fetch(url, {
+                method,
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    faculty_id: formData.faculty_id,
-                    batch_id: formData.batch_id,
-                    academic_year_id: formData.academic_year_id || 1,
-                    program_id: formData.program_id,
-                    status: 'active'
-                })
+                body: JSON.stringify(payload)
             })
             if (response.ok) {
                 setShowModal(false)
+                setEditingItem(null)
                 fetchData()
+                alert(editingItem ? 'Successfully updated' : 'Successfully added')
             } else {
                 const error = await response.json()
                 alert(error.error || 'Failed to save')
@@ -114,14 +196,17 @@ const BatchCoordinatorAllocation = () => {
         }
     }
 
-    const handleBulkUpload = () => {
-        // Will be implemented later
-        console.log('Bulk Upload clicked')
-    }
-
     const handleEdit = (item) => {
-        // Will be implemented when API is connected
-        console.log('Edit:', item)
+        setEditingItem(item)
+        setFormData({
+            batch_id: item.batch_id || '',
+            class_id: item.class_id || '',
+            program_id: item.program_id || '',
+            faculty_id: item.faculty_id || '',
+            academic_year_id: item.academic_year_id || '',
+            notes: item.notes || ''
+        })
+        setShowModal(true)
     }
 
     const handleRemove = async (item) => {
@@ -160,15 +245,14 @@ const BatchCoordinatorAllocation = () => {
     return (
         <div className="w-full" style={{ backgroundColor: '#f5f5f5', minHeight: 'calc(100vh - 128px)', paddingTop: '24px' }}>
             {/* Header */}
-            <div className="mb-6" style={{ marginTop: '20px', marginBottom: '20px' }}>
-                <h1 className="text-2xl font-bold text-gray-800 flex items-center gap-2" style={{ fontSize: '24px', fontWeight: 700, color: '#1f2937' }}>
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3" style={{ marginTop: '20px', marginBottom: '20px' }}>
+                <div className="flex items-center gap-2">
                     <FiUserPlus className="text-blue-600" size={24} />
+                    <h1 className="text-2xl font-bold text-gray-800" style={{ fontSize: '24px', fontWeight: 700, color: '#1f2937' }}>
                     Batch Coordinator Allocation
                 </h1>
             </div>
-
-            {/* Action Buttons */}
-            <div className="mb-6 flex items-center gap-3">
+                <div className="flex items-center gap-2">
                 <button
                     type="button"
                     onClick={handleAllocateCoordinator}
@@ -186,33 +270,14 @@ const BatchCoordinatorAllocation = () => {
                     <FiPlus size={18} style={{ marginRight: '8px' }} />
                     Allocate Coordinator
                 </button>
-                <button
-                    type="button"
-                    onClick={handleBulkUpload}
-                    className="inline-flex items-center justify-center px-4 py-2 rounded-md text-sm font-medium transition-colors"
-                    style={{
-                        height: '40px',
-                        minWidth: '140px',
-                        backgroundColor: '#FFFFFF',
-                        color: '#374151',
-                        border: '1px solid #e5e7eb'
-                    }}
-                    onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#f9fafb')}
-                    onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#FFFFFF')}
-                >
-                    <FiFileText size={18} style={{ marginRight: '8px' }} />
-                    Bulk Upload
-                </button>
+                </div>
             </div>
 
             {/* Filter and Search Bar */}
             <div className="bg-white rounded-lg shadow-sm mb-6" style={{ padding: '16px', border: '1px solid #e5e7eb' }}>
-                <div className="flex items-center gap-4 flex-wrap">
-                    {/* Program Dropdown */}
-                    <div className="flex items-center gap-2">
-                        <label className="text-sm font-medium text-gray-700" style={{ whiteSpace: 'nowrap' }}>
-                            Program:
-                        </label>
+                <div className="flex flex-wrap items-end gap-4">
+                    <div className="flex flex-col gap-1">
+                        <span className="text-xs font-medium text-gray-500">Program</span>
                         <select
                             value={selectedProgram}
                             onChange={(e) => setSelectedProgram(e.target.value)}
@@ -221,19 +286,21 @@ const BatchCoordinatorAllocation = () => {
                                 padding: '8px 12px',
                                 height: '36px',
                                 fontSize: '14px',
-                                minWidth: '160px',
+                                minWidth: '180px',
                                 backgroundColor: '#FFFFFF'
                             }}
                         >
                             <option value="all">All Programs</option>
-                            <option value="1">Computer Science</option>
-                            <option value="2">Electrical Engineering</option>
-                            <option value="3">Business Administration</option>
+                            {programs.map((prog) => (
+                                <option key={prog.program_id} value={prog.program_name}>
+                                    {prog.program_name}
+                                </option>
+                            ))}
                         </select>
                     </div>
-
-                    {/* Search Input */}
-                    <div className="relative flex-1" style={{ minWidth: '200px' }}>
+                    <div className="flex flex-col gap-1" style={{ minWidth: '200px' }}>
+                        <span className="text-xs font-medium text-gray-500">Search</span>
+                        <div className="relative">
                         <FiSearch
                             className="absolute top-1/2 transform -translate-y-1/2 text-gray-400"
                             style={{ fontSize: '18px', left: '12px', pointerEvents: 'none' }}
@@ -252,8 +319,7 @@ const BatchCoordinatorAllocation = () => {
                             }}
                         />
                     </div>
-
-                    {/* Filter Button */}
+                    </div>
                     <button
                         type="button"
                         onClick={handleFilter}
@@ -268,6 +334,7 @@ const BatchCoordinatorAllocation = () => {
                         onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#1e40af')}
                         onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#1e3a8a')}
                     >
+                        <FiSearch />
                         Filter
                     </button>
                 </div>
@@ -283,6 +350,15 @@ const BatchCoordinatorAllocation = () => {
                                     Batch
                                 </th>
                                 <th className="px-6 py-3 text-left font-medium text-gray-600" style={{ fontSize: '14px', fontWeight: 600 }}>
+                                    Class
+                                </th>
+                                <th className="px-6 py-3 text-left font-medium text-gray-600" style={{ fontSize: '14px', fontWeight: 600 }}>
+                                    Program
+                                </th>
+                                <th className="px-6 py-3 text-left font-medium text-gray-600" style={{ fontSize: '14px', fontWeight: 600 }}>
+                                    Faculty
+                                </th>
+                                <th className="px-6 py-3 text-left font-medium text-gray-600" style={{ fontSize: '14px', fontWeight: 600 }}>
                                     Semester
                                 </th>
                                 <th className="px-6 py-3 text-right font-medium text-gray-600" style={{ fontSize: '14px', fontWeight: 600 }}>
@@ -294,7 +370,7 @@ const BatchCoordinatorAllocation = () => {
                             {paginatedData.length === 0 ? (
                                 <tr>
                                     <td
-                                        colSpan={3}
+                                colSpan={6}
                                         className="px-6 py-8 text-center text-gray-500"
                                         style={{ fontSize: '14px' }}
                                     >
@@ -304,7 +380,7 @@ const BatchCoordinatorAllocation = () => {
                             ) : (
                                 paginatedData.map((item, index) => (
                                     <tr
-                                        key={item.id}
+                                        key={item.coordinator_allocation_id || item.id}
                                         className="hover:bg-gray-50"
                                         style={{ 
                                             borderBottom: index < paginatedData.length - 1 ? '1px solid #e5e7eb' : 'none'
@@ -313,8 +389,17 @@ const BatchCoordinatorAllocation = () => {
                                         <td className="px-6 font-medium text-gray-900" style={{ fontSize: '14px', paddingTop: '16px', paddingBottom: '16px' }}>
                                             {item.batch_name || 'N/A'}
                                         </td>
+                                        <td className="px-6 text-gray-800 font-semibold" style={{ fontSize: '14px', paddingTop: '16px', paddingBottom: '16px' }}>
+                                            {item.class_name || 'N/A'}
+                                        </td>
+                                        <td className="px-6 text-gray-800 font-semibold" style={{ fontSize: '14px', paddingTop: '16px', paddingBottom: '16px' }}>
+                                            {item.program || 'N/A'}
+                                        </td>
+                                        <td className="px-6 text-gray-900" style={{ fontSize: '14px', paddingTop: '16px', paddingBottom: '16px' }}>
+                                            {item.faculty_name || 'N/A'}
+                                        </td>
                                         <td className="px-6 text-gray-700" style={{ fontSize: '14px', paddingTop: '16px', paddingBottom: '16px' }}>
-                                            {item.semester ? `Semester ${item.semester}` : (item.program || 'N/A')}
+                                            {getSemesterLabel(item)}
                                         </td>
                                         <td className="px-6 text-right" style={{ paddingTop: '16px', paddingBottom: '16px' }}>
                                             <div className="flex items-center justify-end gap-2">
@@ -455,7 +540,7 @@ const BatchCoordinatorAllocation = () => {
                                     color: '#ffffff'
                                 }}
                             >
-                                Allocate Batch Coordinator
+                                {editingItem ? 'Update Batch Coordinator' : 'Allocate Batch Coordinator'}
                             </h2>
                             <button
                                 type="button"
@@ -487,38 +572,49 @@ const BatchCoordinatorAllocation = () => {
                                 <select
                                     required
                                     value={formData.batch_id}
-                                    onChange={(e) => setFormData({ ...formData, batch_id: e.target.value })}
+                                onChange={(e) =>
+                                    setFormData({
+                                        ...formData,
+                                        batch_id: e.target.value,
+                                        class_id: ''
+                                    })
+                                }
                                     className="w-full border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all form-input"
                                     style={{ padding: '10px 14px', height: '44px', fontSize: '14px' }}
                                 >
                                     <option value="">- Select Batch -</option>
-                                    <option value="1">Batch A</option>
-                                    <option value="2">Batch B</option>
-                                    <option value="3">Batch C</option>
-                                    <option value="4">Batch D</option>
-                                    <option value="5">Batch E</option>
+                                    {batches.map((batch) => (
+                                        <option key={batch.batch_id} value={batch.batch_id}>
+                                            {batch.batch_name}
+                                        </option>
+                                    ))}
                                 </select>
                             </div>
 
-                            {/* Select Semester */}
+                        {/* Select Class */}
                             <div style={{ marginBottom: '16px' }}>
                                 <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
-                                    Select Semester
+                                Select Class
                                 </label>
                                 <select
-                                    required
-                                    value={formData.semester_id}
-                                    onChange={(e) => setFormData({ ...formData, semester_id: e.target.value })}
+                                required={availableModalClasses.length > 0}
+                                value={formData.class_id}
+                                onChange={(e) => setFormData({ ...formData, class_id: e.target.value })}
+                                disabled={!formData.batch_id || availableModalClasses.length === 0}
                                     className="w-full border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all form-input"
                                     style={{ padding: '10px 14px', height: '44px', fontSize: '14px' }}
                                 >
-                                    <option value="">- Select Semester -</option>
-                                    <option value="1">Semester 1</option>
-                                    <option value="2">Semester 2</option>
-                                    <option value="3">Semester 3</option>
-                                    <option value="4">Semester 4</option>
-                                    <option value="5">Semester 5</option>
-                                    <option value="6">Semester 6</option>
+                                <option value="">- Select Class -</option>
+                                {availableModalClasses.map((cls) => (
+                                    <option key={cls.class_id} value={cls.class_id}>
+                                        {cls.class_name}
+                                    </option>
+                                ))}
+                                {!availableModalClasses.length && (
+                                    <option value="" disabled>
+                                        No classes available for this batch
+                                    </option>
+                                )}
                                 </select>
                             </div>
 
@@ -535,10 +631,11 @@ const BatchCoordinatorAllocation = () => {
                                     style={{ padding: '10px 14px', height: '44px', fontSize: '14px' }}
                                 >
                                     <option value="">- Select Program -</option>
-                                    <option value="1">Computer Science</option>
-                                    <option value="2">Electrical Engineering</option>
-                                    <option value="3">Mechanical Engineering</option>
-                                    <option value="4">Business Administration</option>
+                                    {programs.map((program) => (
+                                        <option key={program.program_id} value={program.program_id}>
+                                            {program.program_name}
+                                        </option>
+                                    ))}
                                 </select>
                             </div>
 
@@ -555,11 +652,11 @@ const BatchCoordinatorAllocation = () => {
                                     style={{ padding: '10px 14px', height: '44px', fontSize: '14px' }}
                                 >
                                     <option value="">- Select Faculty -</option>
-                                    <option value="1">Dr. Jessica Brown</option>
-                                    <option value="2">Prof. Michael Clark</option>
-                                    <option value="3">Dr. Sarah Lee</option>
-                                    <option value="4">Dr. David Miller</option>
-                                    <option value="5">Prof. Emily Davis</option>
+                                    {faculties.map((faculty) => (
+                                        <option key={faculty.faculty_id} value={faculty.faculty_id}>
+                                            {faculty.faculty_name}
+                                        </option>
+                                    ))}
                                 </select>
                             </div>
 
@@ -613,7 +710,7 @@ const BatchCoordinatorAllocation = () => {
                                         fontSize: '14px'
                                     }}
                                 >
-                                    Allocate
+                                    {editingItem ? 'Update' : 'Allocate'}
                                 </button>
                             </div>
                         </form>

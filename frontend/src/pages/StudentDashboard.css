@@ -1,0 +1,70 @@
+.student-dashboard .card {
+  background: #fff;
+  border: 1px solid #e6eefb;
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
+  padding: 16px;
+}
+
+.student-dashboard .label {
+  font-size: 13px;
+  color: #475569;
+  margin-bottom: 6px;
+}
+.student-dashboard .value {
+  color: #07203f;
+  font-size: 28px;
+  font-weight: 700;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+.student-dashboard .class-batch-name {
+  font-size: 16px;
+  font-weight: 400;
+  color: #0b4a8b;
+}
+.student-dashboard .class-batch-name + .sep {
+  margin: 0 8px;
+  color: #6b7280;
+}
+
+.student-dashboard .donut {
+  display: block;
+  margin-right: 12px;
+}
+
+.student-dashboard .card h3 {
+  margin: 0 0 12px 0;
+  font-size: 16px;
+  color: #07203f;
+  font-weight: 700;
+}
+
+.student-dashboard .class-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.student-dashboard .class-table th,
+.student-dashboard .class-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid #f3f4f6;
+  text-align: left;
+}
+
+.student-dashboard .summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+.student-dashboard .small {
+  font-size: 13px;
+  color: #6b7280;
+}
+
+@media (max-width: 900px) {
+  .student-dashboard .summary-grid { grid-template-columns: 1fr; }
+  .student-dashboard .donut { margin: 12px 0; }
+}
+
+

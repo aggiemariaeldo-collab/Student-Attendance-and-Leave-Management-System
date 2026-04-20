@@ -1,0 +1,260 @@
+._attendance-mark-wrapper {
+  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.attendance-mark-table th,
+.attendance-mark-table td {
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.attendance-mark-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.attendance-mark-status {
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #6b7280;
+}
+
+.status-checkboxes {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.status-checkboxes button {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  border: 2px solid #d1d5db;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+  font-size: 1rem;
+}
+
+.status-checkboxes .status-icon {
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.status-checkboxes button:hover {
+  border-color: #93c5fd;
+}
+
+.status-checkboxes button.present.active {
+  border-color: #22c55e;
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.status-checkboxes button.absent.active {
+  border-color: #dc2626;
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.attendance-actions button {
+  border-radius: 8px;
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 0.65rem 1.25rem;
+  border-width: 2px;
+  transition: all 0.2s ease;
+}
+
+.attendance-actions .btn-primary {
+  background-color: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+
+.attendance-actions .btn-primary:hover:not(:disabled) {
+  background-color: #1d4ed8;
+  border-color: #1d4ed8;
+}
+
+.attendance-actions .btn-secondary {
+  background-color: #ffffff;
+  border-color: #d1d5db;
+  color: #374151;
+}
+
+.attendance-actions .btn-secondary:hover {
+  background-color: #f9fafb;
+}
+
+.attendance-date-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.attendance-date-filter input {
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  border: 2px solid #d1d5db;
+  font-size: 0.8rem;
+  color: #111827;
+  background-color: #ffffff;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.attendance-date-filter input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
+  outline: none;
+}
+
+/* Back link style (replaces back button) */
+.back-link {
+  display: inline-block;
+  color: #374151;
+  text-decoration: underline;
+  padding: 8px 20px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  background: transparent;
+}
+.back-link:focus {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(15,23,42,0.06);
+}
+
+/* Page container adjustments */
+._attendance-mark-wrapper {
+  padding: 24px;
+}
+
+/* Header layout: left title + right date/buttons */
+._attendance-mark-wrapper .flex.items-center.justify-between {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.attendance-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+/* Buttons styling overrides to match spec */
+.attendance-actions .btn-primary {
+  padding: 8px 20px;
+  border-radius: 8px;
+  background-color: #2563eb;
+  color: #fff;
+  font-weight: 600;
+  text-transform: none;
+}
+.attendance-actions .btn-primary:hover:not(:disabled) {
+  background-color: #1d4ed8;
+}
+.attendance-actions .btn-secondary {
+  padding: 8px 20px;
+  border-radius: 8px;
+  background-color: #e5e7eb;
+  color: #374151;
+  border: 1px solid #d1d5db;
+}
+.attendance-actions .btn-secondary:hover {
+  background-color: #f3f4f6;
+}
+
+/* Card container for student list */
+._attendance-mark-wrapper .overflow-x-auto.rounded.border {
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 12px;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 8px 24px rgba(15,23,42,0.04);
+}
+
+/* Table header */
+.attendance-mark-table thead th {
+  padding: 12px 16px;
+  background: #f8fafc;
+  font-weight: 700;
+  color: #374151;
+  text-align: left;
+}
+
+/* Student rows */
+.attendance-mark-table tbody tr td {
+  padding: 12px 16px;
+  vertical-align: middle;
+}
+.attendance-mark-table tbody tr {
+  border-bottom: 1px solid #eef2f7;
+}
+.attendance-mark-table tbody tr:last-child {
+  border-bottom: none;
+}
+
+/* status button sizes */
+.status-checkboxes .present,
+.status-checkboxes .absent {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+}
+
+/* Students list container styled like timetable records */
+.students-list-card {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(15,23,42,0.04);
+  padding: 12px;
+  overflow: hidden;
+}
+.students-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.student-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px;
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+.student-row:hover {
+  background: #f8fafc;
+  transform: translateY(-2px);
+}
+.student-info .text-gray-900 {
+  font-weight: 600;
+}
+.student-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+/* Force white background for card and rows to override any page-level gray */
+._attendance-mark-wrapper .students-list-card {
+  background-color: #ffffff !important;
+}
+._attendance-mark-wrapper .student-row {
+  background-color: #ffffff !important;
+}
+/* subtle separator between rows */
+._attendance-mark-wrapper .student-row + .student-row {
+  border-top: 1px solid #eef2f7;
+}
+

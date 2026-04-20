@@ -1,0 +1,328 @@
+/* Day Subject Attendance - Modern ERP-style layout */
+.day-subject-page {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background-color: #f5f5f5;
+  min-height: calc(100vh - 128px);
+  padding: 24px;
+}
+
+/* ----- 1. Filter Information Card ----- */
+.filter-card {
+  background: white;
+  padding: 16px;
+  border-radius: 10px;
+  margin-bottom: 20px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+  font-family: 'Inter', sans-serif;
+}
+
+.filter-card .filter-card-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #374151;
+  margin-bottom: 12px;
+}
+
+.filter-card .filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.filter-card .filter-field {
+  min-width: 140px;
+  flex: 1;
+}
+
+.filter-card .filter-field label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: #4b5563;
+  margin-bottom: 4px;
+}
+
+.filter-card .filter-field select,
+.filter-card .filter-field input {
+  width: 100%;
+  min-width: 140px;
+  padding: 8px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.filter-card .filter-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #f3f4f6;
+  margin-top: 4px;
+}
+
+.filter-card .filter-summary span {
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.filter-card .filter-summary strong {
+  font-weight: 600;
+  color: #111827;
+  margin-right: 4px;
+}
+
+.filter-card .btn-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: #2563eb;
+  color: white;
+  font-size: 14px;
+  font-weight: 500;
+  border: none;
+  cursor: pointer;
+  margin-left: auto;
+}
+
+.filter-card .btn-refresh:hover {
+  background: #1d4ed8;
+}
+
+/* ----- 2. Subject Attendance Summary Cards ----- */
+.subject-summary-card {
+  background: white;
+  padding: 16px;
+  border-radius: 10px;
+  margin-bottom: 20px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.subject-summary-card .subject-summary-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #374151;
+  margin-bottom: 12px;
+}
+
+.subject-grid {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.subject-card {
+  background: #f7f9fc;
+  padding: 12px 16px;
+  border-radius: 8px;
+  min-width: 180px;
+  text-align: center;
+  font-weight: 500;
+  font-size: 14px;
+  color: #1e293b;
+  border: 1px solid #e2e8f0;
+}
+
+.subject-card .subject-name {
+  display: block;
+  margin-bottom: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.subject-card .subject-percent {
+  font-weight: 600;
+  color: #2563eb;
+  font-size: 15px;
+}
+
+/* ----- 3. Legend with colored badges ----- */
+.legend-card {
+  background: white;
+  padding: 12px 16px;
+  border-radius: 10px;
+  margin-bottom: 16px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.legend-card .legend-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #374151;
+  margin-bottom: 8px;
+}
+
+.legend-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+}
+
+.legend-badges .legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #4b5563;
+}
+
+.badge {
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.badge-present { background: #e6f7ec; color: #1e8e3e; }
+.badge-absent { background: #fdeaea; color: #d93025; }
+.badge-leave { background: #fff4e5; color: #e37400; }
+.badge-holiday { background: #edf2f7; color: #4a5568; }
+
+/* ----- 4. Attendance Table Card ----- */
+.attendance-table-card {
+  background: white;
+  border-radius: 10px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+  overflow: hidden;
+}
+
+.attendance-table-card .table-wrap {
+  overflow-x: auto;
+}
+
+.day-subject-table {
+  width: 100%;
+  min-width: 600px;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.day-subject-table thead {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: #f9fafb;
+  box-shadow: 0 1px 0 0 #e5e7eb;
+}
+
+.day-subject-table th {
+  padding: 12px 10px;
+  text-align: left;
+  font-weight: 600;
+  color: #374151;
+  border-bottom: 2px solid #e5e7eb;
+}
+
+.day-subject-table th.period-header {
+  text-align: center;
+  min-width: 120px;
+}
+
+.day-subject-table th.student-header {
+  min-width: 200px;
+  position: sticky;
+  left: 0;
+  z-index: 11;
+  background: #f9fafb;
+}
+
+.day-subject-table tbody tr:nth-child(even) {
+  background: #fafafa;
+}
+
+.day-subject-table tbody tr:hover {
+  background: #f1f5f9;
+}
+
+.day-subject-table td {
+  padding: 10px;
+  border-bottom: 1px solid #f3f4f6;
+  vertical-align: top;
+}
+
+.day-subject-table td.student-cell {
+  position: sticky;
+  left: 0;
+  z-index: 5;
+  background: inherit;
+  min-width: 200px;
+  font-weight: 500;
+  color: #111827;
+}
+
+.day-subject-table tbody tr:hover td.student-cell {
+  background: #f1f5f9;
+}
+
+.day-subject-table tbody tr:nth-child(even) td.student-cell {
+  background: #fafafa;
+}
+
+.period-cell {
+  text-align: center;
+  padding: 10px;
+  min-width: 120px;
+  cursor: pointer;
+}
+
+.period-cell .period-subject {
+  font-size: 12px;
+  color: #4b5563;
+  margin-bottom: 6px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.period-cell .period-badge-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+/* Table footer note */
+.attendance-table-card .table-footer-note {
+  padding: 10px 16px;
+  font-size: 12px;
+  color: #6b7280;
+  border-top: 1px solid #f3f4f6;
+}
+
+.attendance-locked-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #fee2e2;
+  color: #b91c1c;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid #fecaca;
+}
+
+/* Error strip */
+.attendance-table-card .table-error {
+  padding: 12px 16px;
+  font-size: 14px;
+  color: #b91c1c;
+  background: #fef2f2;
+  border-bottom: 1px solid #fecaca;
+}
+
+@media (max-width: 768px) {
+  .day-subject-page {
+    padding: 16px;
+  }
+  .filter-card .filter-row {
+    gap: 12px;
+  }
+  .subject-card {
+    min-width: 140px;
+  }
+}

@@ -1,17 +1,18 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { FiMail, FiLock, FiEye, FiEyeOff } from 'react-icons/fi'
+import './Login.css'
 
 const Login = () => {
     const [email, setEmail] = useState('')
     const [password, setPassword] = useState('')
     const [showPassword, setShowPassword] = useState(false)
     const [error, setError] = useState('')
-    const { login } = useAuth()
+    const { login, user } = useAuth()
     const navigate = useNavigate()
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault()
         setError('')
 
@@ -23,62 +24,42 @@ const Login = () => {
         // Use email as username for login (maintaining compatibility with existing auth)
         // Allow both "admin" as username or email
         const username = email.toLowerCase().trim()
-        const result = login(username, password, 'admin')
+        const result = await login(username, password)
 
         if (result.success) {
-            navigate('/attendance')
+            const utype = (result.userType || '').toLowerCase()
+
+            if (utype === 'admin') {
+                navigate('/admin/dashboard')
+            } else if (utype === 'student') {
+                // student default landing page
+                navigate('/student/dashboard')
+            } else if (utype === 'hod') {
+                // HOD dashboard
+                navigate('/hod/dashboard')
+            } else {
+                // staff / faculty / batch coordinator and other teaching roles
+                navigate('/staff/dashboard')
+            }
         } else {
             setError(result.message)
         }
     }
 
     return (
-        <div
-            className="min-h-screen flex items-center justify-center"
-            style={{
-                backgroundImage: `url('https://images.unsplash.com/photo-1541339907198-e08756dedf3f?ixlib=rb-4.0.3&auto=format&fit=crop&w=2000&q=80')`,
-                backgroundSize: 'cover',
-                backgroundPosition: 'center',
-                backgroundRepeat: 'no-repeat',
-                position: 'relative'
-            }}
-        >
-            {/* Blurred Background Overlay */}
+        <div className="login-root">
+        <div className="login-card">
             <div
-                style={{
-                    position: 'absolute',
-                    inset: 0,
-                    backgroundColor: 'rgba(0, 0, 0, 0.1)',
-                    backdropFilter: 'blur(8px)',
-                    WebkitBackdropFilter: 'blur(8px)'
-                }}
-            />
-
-            {/* Login Panel */}
-            <div
-                className="bg-white rounded-lg shadow-2xl relative z-10"
-                style={{
-                    width: '100%',
-                    maxWidth: '440px',
-                    padding: '48px 40px',
-                    borderRadius: '16px',
-                    boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)',
-                    backgroundColor: '#ffffff',
-                    position: 'relative',
-                    zIndex: 10
-                }}
+                className="card-top-back"
+                role="button"
+                tabIndex={0}
+                onClick={() => navigate('/')}
+                onKeyDown={(e) => { if (e.key === 'Enter') navigate('/') }}
             >
-                {/* Graduation Cap Icon */}
-                <div className="text-center mb-6">
-                    <div
-                        className="mx-auto rounded-full flex items-center justify-center"
-                        style={{
-                            width: '64px',
-                            height: '64px',
-                            backgroundColor: '#2563EB',
-                            marginBottom: '24px'
-                        }}
-                    >
+                ← Back
+            </div>
+                <div className="login-header">
+                    <div className="login-logo">
                         <svg
                             width="32"
                             height="32"
@@ -92,17 +73,7 @@ const Login = () => {
                             />
                         </svg>
                     </div>
-                    <h1
-                        style={{
-                            fontSize: '24px',
-                            fontWeight: 600,
-                            color: '#1e293b',
-                            marginBottom: '0',
-                            letterSpacing: '-0.025em'
-                        }}
-                    >
-                        Welcome Back
-                    </h1>
+                    <h1 className="login-welcome">Student Attendance and Leave Management System</h1>
                 </div>
 
                 {/* Error Message */}
@@ -229,97 +200,25 @@ const Login = () => {
                         </div>
                     </div>
 
-                    {/* Forgot Password Link */}
-                    <div className="mb-6 text-right">
-                        <a
-                            href="#"
-                            onClick={(e) => {
-                                e.preventDefault()
-                                alert('Forgot password functionality will be implemented')
-                            }}
-                            style={{
-                                fontSize: '14px',
-                                color: '#2563eb',
-                                textDecoration: 'none',
-                                fontWeight: 500
-                            }}
-                            onMouseEnter={(e) => (e.target.style.textDecoration = 'underline')}
-                            onMouseLeave={(e) => (e.target.style.textDecoration = 'none')}
-                        >
-                            Forgot password?
-                        </a>
-                    </div>
-
                     {/* Login Button */}
                     <button
                         type="submit"
-                        style={{
-                            width: '100%',
-                            padding: '12px 16px',
-                            backgroundColor: '#2563EB',
-                            color: '#FFFFFF',
-                            borderRadius: '8px',
-                            fontSize: '15px',
-                            fontWeight: 600,
-                            border: 'none',
-                            cursor: 'pointer',
-                            transition: 'all 0.2s ease',
-                            marginBottom: '12px',
-                            boxSizing: 'border-box'
-                        }}
-                        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#1D4ED8')}
-                        onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#2563EB')}
+                        className="login-button"
                     >
                         Login
                     </button>
 
-                    {/* Sign Up Button */}
-                    <button
-                        type="button"
-                        onClick={() => {
-                            alert('Sign up functionality will be implemented')
-                        }}
-                        style={{
-                            width: '100%',
-                            padding: '12px 16px',
-                            backgroundColor: '#FFFFFF',
-                            color: '#374151',
-                            borderRadius: '8px',
-                            fontSize: '15px',
-                            fontWeight: 600,
-                            border: '1px solid #e5e7eb',
-                            cursor: 'pointer',
-                            transition: 'all 0.2s ease',
-                            boxSizing: 'border-box'
-                        }}
-                        onMouseEnter={(e) => {
-                            e.currentTarget.style.backgroundColor = '#f9fafb'
-                            e.currentTarget.style.borderColor = '#d1d5db'
-                        }}
-                        onMouseLeave={(e) => {
-                            e.currentTarget.style.backgroundColor = '#FFFFFF'
-                            e.currentTarget.style.borderColor = '#e5e7eb'
-                        }}
-                    >
-                        Sign Up
-                    </button>
+                    {/* Forgot Password Link */}
+                    <div className="mt-3 mb-2 text-center">
+                        <Link to="/forgot-password" className="forgot-link">
+                            Forgot Password?
+                        </Link>
+                    </div>
+
+                    {/* bottom back button removed per request */}
                 </form>
 
-                {/* Demo Credentials Info */}
-                <div
-                    className="mt-6 text-center"
-                    style={{
-                        fontSize: '12px',
-                        color: '#6b7280',
-                        paddingTop: '16px',
-                        borderTop: '1px solid #e5e7eb'
-                    }}
-                >
-                    <p style={{ marginBottom: '4px' }}>Demo Credentials:</p>
-                    <p>
-                        <span style={{ fontWeight: 500 }}>admin / 123456</span>
-                    </p>
-                </div>
+                {/* end form */}
             </div>
         </div>
     )

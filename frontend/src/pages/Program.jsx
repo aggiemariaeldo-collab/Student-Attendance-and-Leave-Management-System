@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useAuth } from '../context/AuthContext'
 import {
     FiBookOpen,
     FiPlus,
@@ -31,6 +32,7 @@ const Program = () => {
         description: '',
         status: 'active'
     })
+    const [errors, setErrors] = useState({})
 
     useEffect(() => {
         fetchData()
@@ -71,6 +73,7 @@ const Program = () => {
             description: '',
             status: 'active'
         })
+        setErrors({})
         setShowModal(true)
     }
 
@@ -86,6 +89,7 @@ const Program = () => {
             description: item.description || '',
             status: item.status || 'active'
         })
+        setErrors({})
         setShowModal(true)
     }
 
@@ -107,8 +111,34 @@ const Program = () => {
         }
     }
 
+    const validateForm = () => {
+        const validationErrors = {}
+        if (!formData.department_id) {
+            validationErrors.department_id = 'Choose a department.'
+        }
+        if (!formData.program_name.trim()) {
+            validationErrors.program_name = 'Program name is required.'
+        }
+        if (!formData.program_code.trim()) {
+            validationErrors.program_code = 'Program code is required.'
+        }
+        const duration = parseFloat(formData.duration_years)
+        if (!formData.duration_years || Number.isNaN(duration) || duration <= 0) {
+            validationErrors.duration_years = 'Provide valid duration in years.'
+        }
+        const semesters = parseInt(formData.total_semesters, 10)
+        if (!formData.total_semesters || Number.isNaN(semesters) || semesters <= 0) {
+            validationErrors.total_semesters = 'Provide valid total semesters.'
+        }
+        setErrors(validationErrors)
+        return Object.keys(validationErrors).length === 0
+    }
+
     const handleSubmit = async (e) => {
         e.preventDefault()
+        if (!validateForm()) {
+            return
+        }
         try {
             const url = editingItem ? `${API_BASE}/${editingItem.program_id}` : API_BASE
             const method = editingItem ? 'PUT' : 'POST'
@@ -126,6 +156,7 @@ const Program = () => {
             if (response.ok) {
                 setShowModal(false)
                 fetchData()
+                alert(editingItem ? 'Successfully updated' : 'Successfully added')
             } else {
                 const error = await response.json()
                 alert(error.error || 'Failed to save')
@@ -135,6 +166,29 @@ const Program = () => {
             alert('Failed to save')
         }
     }
+
+    const { user } = useAuth()
+    const isAdmin = (user?.userType || '').toLowerCase() === 'admin'
+
+    const toggleButtonBaseStyle = {
+        width: '36px',
+        height: '36px',
+        borderRadius: '8px',
+        border: '1px solid #e5e7eb',
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        cursor: 'pointer',
+        transition: 'all 0.2s ease',
+        boxShadow: '0 4px 10px rgba(15, 23, 42, 0.12)'
+    }
+
+    const getToggleStyle = (active) => ({
+        ...toggleButtonBaseStyle,
+        borderColor: active ? '#1d4ed8' : '#e5e7eb',
+        backgroundColor: active ? '#dbeafe' : '#ffffff',
+        color: active ? '#1d4ed8' : '#475467'
+    })
 
     const filteredData = data.filter((item) => {
         const term = searchTerm.toLowerCase()
@@ -158,21 +212,56 @@ const Program = () => {
 
     return (
         <div className="w-full" style={{ backgroundColor: '#f5f5f5', minHeight: '100vh' }}>
-            {/* Page title */}
-            <div className="mb-6" style={{ marginTop: '20px', marginBottom: '20px' }}>
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3" style={{ marginTop: '20px', marginBottom: '20px' }}>
                 <h1 className="text-2xl font-bold text-gray-800 flex items-center gap-2" style={{ fontSize: '24px', fontWeight: 700, color: '#1f2937' }}>
                     <FiBookOpen className="text-blue-600" size={24} />
                     Program Management
                 </h1>
+                <div className="flex items-center gap-2">
+                    <button
+                        type="button"
+                        onClick={() => setViewMode('card')}
+                        title="Card view"
+                        style={getToggleStyle(viewMode === 'card')}
+                    >
+                        <FiGridIcon size={16} />
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setViewMode('table')}
+                        title="Table view"
+                        style={getToggleStyle(viewMode === 'table')}
+                    >
+                        <FiList size={16} />
+                    </button>
+                    {isAdmin && (
+                        <button
+                            onClick={handleCreate}
+                            className="inline-flex items-center justify-center text-sm font-semibold text-white transition-colors duration-150"
+                            style={{
+                                padding: '9px 18px',
+                                borderRadius: '10px',
+                                backgroundColor: '#2563EB',
+                                border: 'none',
+                                height: '40px',
+                                boxShadow: '0 6px 16px rgba(15, 23, 42, 0.2)',
+                                color: '#ffffff'
+                            }}
+                            onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#1D4ED8')}
+                            onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#2563EB')}
+                        >
+                            <FiPlus className="mr-1" />
+                            Add Program
+                        </button>
+                    )}
+                </div>
             </div>
 
-            {/* Search + view toggle + Add Program bar */}
             <div
-                className="bg-white rounded-lg shadow-sm mb-6 flex items-center justify-between"
+                className="bg-white rounded-lg shadow-sm mb-6 flex items-center gap-4"
                 style={{ padding: '12px 16px', border: '1px solid #e5e7eb' }}
             >
-                {/* Search */}
-                <div className="relative flex-1" style={{ minWidth: '300px' }}>
+                <div className="relative flex-1" style={{ minWidth: '260px' }}>
                     <FiSearch
                         className="absolute top-1/2 transform -translate-y-1/2 text-gray-400"
                         style={{ fontSize: '18px', left: '10px' }}
@@ -185,67 +274,6 @@ const Program = () => {
                         className="w-full pr-4 py-2 rounded-md text-sm border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                         style={{ height: '40px', paddingLeft: '40px' }}
                     />
-                </div>
-
-                {/* Right side: view toggles + Add Program */}
-                <div className="flex items-center" style={{ marginLeft: '16px', gap: '8px' }}>
-                    {/* Card view toggle */}
-                    <button
-                        type="button"
-                        onClick={() => setViewMode('card')}
-                        style={{
-                            width: '32px',
-                            height: '32px',
-                            borderRadius: '6px',
-                            border: '1px solid #e5e7eb',
-                            backgroundColor: viewMode === 'card' ? '#2563EB' : '#ffffff',
-                            color: viewMode === 'card' ? '#ffffff' : '#4b5563',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            cursor: 'pointer'
-                        }}
-                    >
-                        <FiGridIcon size={16} />
-                    </button>
-
-                    {/* Table view toggle */}
-                    <button
-                        type="button"
-                        onClick={() => setViewMode('table')}
-                        style={{
-                            width: '32px',
-                            height: '32px',
-                            borderRadius: '6px',
-                            border: '1px solid #e5e7eb',
-                            backgroundColor: viewMode === 'table' ? '#2563EB' : '#ffffff',
-                            color: viewMode === 'table' ? '#ffffff' : '#4b5563',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            cursor: 'pointer'
-                        }}
-                    >
-                        <FiList size={16} />
-                    </button>
-
-                    {/* Add Program button */}
-                    <button
-                        onClick={handleCreate}
-                        className="inline-flex items-center justify-center px-4 py-2 rounded-md text-sm font-medium transition-colors"
-                        style={{
-                            height: '40px',
-                            minWidth: '140px',
-                            backgroundColor: '#2563EB',
-                            color: '#FFFFFF',
-                            border: 'none'
-                        }}
-                        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#1D4ED8')}
-                        onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#2563EB')}
-                    >
-                        <FiPlus className="mr-1" />
-                        Add Program
-                    </button>
                 </div>
             </div>
 
@@ -302,24 +330,27 @@ const Program = () => {
                                 </div>
 
                                 {/* Actions */}
-                                <div className="flex items-center justify-end gap-3 mt-2">
+                                {isAdmin && (
+                                    <div className="flex items-center justify-end gap-6 mt-2">
                                     <button
                                         type="button"
                                         onClick={() => handleEdit(item)}
-                                        className="inline-flex items-center justify-center rounded-md text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors"
-                                        style={{ padding: '8px 14px' }}
+                                            className="inline-flex items-center gap-1 text-sm text-blue-600 hover:text-blue-800 focus:outline-none"
                                     >
-                                        Edit
+                                            <FiEdit className="h-4 w-4" />
+                                            <span>Edit</span>
                                     </button>
                                     <button
                                         type="button"
                                         onClick={() => handleDelete(item.program_id)}
-                                        className="inline-flex items-center justify-center rounded-md text-xs font-medium text-red-600 border border-red-200 hover:bg-red-50 transition-colors"
-                                        style={{ padding: '8px 14px' }}
+                                            className="inline-flex items-center gap-1 text-sm text-red-600 hover:text-red-800 focus:outline-none"
+                                            style={{ marginLeft: '10px' }}
                                     >
-                                        Delete
+                                            <FiTrash2 className="h-4 w-4" />
+                                            <span>Delete</span>
                                     </button>
                                 </div>
+                                )}
                             </div>
                         ))}
                     </div>
@@ -354,9 +385,11 @@ const Program = () => {
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">
                                     Status
                                 </th>
+                                {isAdmin && (
                                 <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wide">
                                     Actions
                                 </th>
+                                )}
                             </tr>
                         </thead>
                         <tbody>
@@ -424,20 +457,27 @@ const Program = () => {
                                                 {item.status}
                                             </span>
                                         </td>
+                                        {isAdmin && (
                                         <td className="px-6 py-3 whitespace-nowrap text-right text-sm font-medium">
+                                                <div className="flex items-center justify-end gap-4">
                                             <button
                                                 onClick={() => handleEdit(item)}
-                                                className="text-blue-600 hover:text-blue-900 mr-4"
+                                                        className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-800 focus:outline-none"
                                             >
-                                                <FiEdit />
+                                                        <FiEdit className="w-4 h-4" />
+                                                        <span>Edit</span>
                                             </button>
                                             <button
                                                 onClick={() => handleDelete(item.program_id)}
-                                                className="text-red-600 hover:text-red-900"
+                                                        className="inline-flex items-center gap-1 text-xs font-medium text-red-600 hover:text-red-800 focus:outline-none"
+                                                        style={{ marginLeft: '10px' }}
                                             >
-                                                <FiTrash2 />
+                                                        <FiTrash2 className="w-4 h-4" />
+                                                        <span>Delete</span>
                                             </button>
+                                                </div>
                                         </td>
+                                        )}
                                     </tr>
                                 ))
                             )}
@@ -551,6 +591,9 @@ const Program = () => {
                                         </option>
                                     ))}
                                 </select>
+                                {errors.department_id && (
+                                    <p className="text-xs text-red-600 mt-1">{errors.department_id}</p>
+                                )}
                             </div>
 
                             <div style={{ marginBottom: '16px' }}>
@@ -582,6 +625,9 @@ const Program = () => {
                                     }}
                                     placeholder="e.g., Computer Science"
                                 />
+                                {errors.program_name && (
+                                    <p className="text-xs text-red-600 mt-1">{errors.program_name}</p>
+                                )}
                             </div>
 
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '16px' }}>
@@ -616,6 +662,9 @@ const Program = () => {
                                         }}
                                         placeholder="e.g., BSCS"
                                     />
+                                    {errors.program_code && (
+                                        <p className="text-xs text-red-600 mt-1">{errors.program_code}</p>
+                                    )}
                                 </div>
                                 <div>
                                     <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
@@ -686,6 +735,9 @@ const Program = () => {
                                             e.target.style.boxShadow = 'none'
                                         }}
                                     />
+                                    {errors.duration_years && (
+                                        <p className="text-xs text-red-600 mt-1">{errors.duration_years}</p>
+                                    )}
                                 </div>
                                 <div>
                                     <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
@@ -719,6 +771,9 @@ const Program = () => {
                                             e.target.style.boxShadow = 'none'
                                         }}
                                     />
+                                    {errors.total_semesters && (
+                                        <p className="text-xs text-red-600 mt-1">{errors.total_semesters}</p>
+                                    )}
                                 </div>
                             </div>
 
@@ -781,6 +836,7 @@ const Program = () => {
                                 >
                                     <option value="active">Active</option>
                                     <option value="inactive">Inactive</option>
+                                    <option value="upcoming">Upcoming</option>
                                 </select>
                             </div>
 

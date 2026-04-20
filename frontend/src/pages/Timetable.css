@@ -1,0 +1,182 @@
+ .timetable-page {
+     background-color: #f5f5f5;
+     min-height: 100vh;
+     padding: 0;
+ }
+
+ .timetable-header {
+     margin-top: 20px;
+     margin-bottom: 16px;
+     display: flex;
+     justify-content: space-between;
+     align-items: center;
+ }
+
+ .timetable-header h1 {
+     font-size: 24px;
+     font-weight: 700;
+     color: #111827;
+ }
+
+ .timetable-filter-bar {
+     background-color: #fff;
+     border-radius: 10px;
+     border: 1px solid #e5e7eb;
+    padding: 18px 20px;
+     display: flex;
+     flex-wrap: wrap;
+     gap: 12px;
+     margin-bottom: 24px;
+     align-items: center;
+     box-shadow: 0 4px 10px rgba(15, 23, 42, 0.05);
+ }
+
+ .timetable-filter-bar select,
+ .timetable-filter-bar input {
+     height: 40px;
+     border-radius: 8px;
+     border: 1px solid #d1d5db;
+     padding: 0 12px;
+     font-size: 13px;
+     background-color: #fff;
+     color: #1f2937;
+ }
+
+ .timetable-filter-bar .filter-group {
+     display: flex;
+     flex-direction: column;
+     gap: 4px;
+     min-width: 150px;
+ }
+
+ .timetable-filter-bar .filter-group.search-field {
+     min-width: 180px;
+     max-width: 200px;
+ }
+
+.timetable-filter-bar .filter-group select,
+.timetable-filter-bar .filter-group input {
+    height: 40px;
+    padding: 0 12px;
+}
+
+.timetable-filter-bar .filter-group label {
+    font-size: 11px;
+    font-weight: 600;
+    color: #6b7280;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+.timetable-filter-bar .filter-input {
+    min-width: 180px;
+    max-width: 200px;
+    border-radius: 8px;
+    padding: 0 12px;
+}
+
+.timetable-add-btn {
+    border-radius: 14px;
+    background-color: #2563eb;
+    border: none;
+    padding: 10px 22px;
+    min-width: 150px;
+    gap: 8px;
+    box-shadow: 0 6px 16px rgba(37, 99, 235, 0.2);
+    transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.timetable-add-btn:hover {
+    background-color: #1d4ed8;
+    transform: translateY(-1px);
+}
+
+ .timetable-table-wrapper {
+     background-color: #fff;
+     border-radius: 14px;
+     border: 1px solid #e5e7eb;
+     padding: 0;
+     box-shadow: 0 12px 22px rgba(15, 23, 42, 0.08);
+     overflow: hidden;
+ }
+
+ .timetable-table {
+     width: 100%;
+     border-collapse: collapse;
+     font-size: 14px;
+ }
+
+ .timetable-table th,
+ .timetable-table td {
+     padding: 14px 16px;
+     border-bottom: 1px solid #f0f4f8;
+     text-align: left;
+ }
+
+ .timetable-table th {
+     background-color: #f9fafb;
+     color: #6b7280;
+     font-size: 12px;
+     text-transform: uppercase;
+     letter-spacing: 0.05em;
+ }
+
+ .timetable-table tbody tr:nth-child(even) > td {
+     background-color: #f7f9fc;
+ }
+
+ .timetable-table tbody tr:last-child > td {
+     border-bottom: none;
+ }
+
+ .timetable-table tbody tr.timetable-row-cancelled > td {
+     background-color: #fef2f2;
+ }
+
+ .timetable-action-buttons {
+     display: flex;
+     flex-wrap: wrap;
+     gap: 8px;
+     align-items: center;
+ }
+
+ .timetable-action-btn {
+     padding: 6px 12px;
+     border-radius: 6px;
+     font-size: 12px;
+     font-weight: 500;
+     cursor: pointer;
+     border: 1px solid transparent;
+     transition: background-color 0.15s, border-color 0.15s;
+ }
+
+ .timetable-action-edit {
+     background-color: #eff6ff;
+     color: #1d4ed8;
+     border-color: #bfdbfe;
+ }
+
+ .timetable-action-edit:hover {
+     background-color: #dbeafe;
+ }
+
+ .timetable-action-switch {
+     background-color: #f0fdf4;
+     color: #15803d;
+     border-color: #bbf7d0;
+ }
+
+ .timetable-action-switch:hover {
+     background-color: #dcfce7;
+ }
+
+ .timetable-action-cancel {
+     background-color: #fef2f2;
+     color: #b91c1c;
+     border-color: #fecaca;
+ }
+
+ .timetable-action-cancel:hover {
+     background-color: #fee2e2;
+ }
+

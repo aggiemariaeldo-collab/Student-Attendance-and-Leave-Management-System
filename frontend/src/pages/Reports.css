@@ -1,0 +1,241 @@
+.attendance-report-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 1rem;
+  padding: 12px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #e6eefb;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.04);
+  align-items: center;
+}
+
+.attendance-report-filters > div {
+  min-width: 180px;
+  flex: 1;
+  padding: 0.25rem 0.5rem;
+}
+
+.attendance-report-filters label {
+  display: block;
+  font-size: 12px;
+  color: #374151;
+  margin-bottom: 6px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.attendance-report-filters select,
+.attendance-report-filters input {
+  width: 100%;
+  height: 40px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid #d1d5db;
+  background: #fff;
+  font-size: 14px;
+  color: #111827;
+  transition: box-shadow .15s ease, border-color .15s ease;
+}
+
+.attendance-report-filters select:focus,
+.attendance-report-filters input:focus {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 6px 18px rgba(37, 99, 235, 0.08);
+}
+
+.attendance-report-filters .filter-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.attendance-report-filters .small {
+  min-width: 120px;
+  max-width: 160px;
+}
+
+@media (max-width: 720px) {
+  .attendance-report-filters {
+    padding: 10px;
+    gap: 8px;
+  }
+  .attendance-report-filters > div {
+    flex: 1 1 100%;
+    min-width: 0;
+    padding: 4px 0;
+  }
+  .attendance-report-filters .filter-actions {
+    justify-content: flex-start;
+  }
+}
+
+.attendance-report-table {
+  margin-top: 1rem;
+}
+
+.attendance-status-cell {
+  font-weight: 600;
+  border-radius: 6px;
+}
+
+/* Day-wise report: P, A, L, H as colored badges */
+.attendance-badge {
+  display: inline-block;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 6px;
+  text-align: center;
+  min-width: 22px;
+}
+
+.attendance-badge.present {
+  background-color: #e6f7ec;
+  color: #1e8e3e;
+}
+
+.attendance-badge.absent {
+  background-color: #fdeaea;
+  color: #d93025;
+}
+
+.attendance-badge.leave {
+  background-color: #fff4e5;
+  color: #e37400;
+}
+
+.attendance-badge.holiday {
+  background-color: #edf2f7;
+  color: #4a5568;
+}
+
+.status-present {
+  background-color: #d1fae5;
+  color: #065f46;
+}
+
+.status-absent {
+  background-color: #fee2e2;
+  color: #991b1b;
+}
+
+.status-leave {
+  background-color: #ffedd5;
+  color: #7c3aed;
+}
+
+.status-holiday {
+  background-color: #e5e7eb;
+  color: #4b5563;
+}
+
+.report-row-low {
+  background-color: #fef2f2;
+}
+
+.report-row-low td {
+  background-color: inherit;
+}
+
+.report-mail-btn {
+  margin-top: 0.25rem;
+  padding: 0.3rem 0.85rem;
+  font-size: 0.75rem;
+  border-radius: 999px;
+  border: none;
+  background-color: #ef4444;
+  color: #fff;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.report-mail-btn:hover:not(:disabled) {
+  background-color: #dc2626;
+}
+
+.report-mail-btn:disabled {
+  background-color: #9ca3af;
+  cursor: not-allowed;
+}
+
+.report-mail-btn--sent {
+  display: inline-block;
+  margin-top: 0.25rem;
+  padding: 0.3rem 0.85rem;
+  font-size: 0.75rem;
+  border-radius: 999px;
+  border: none;
+  background-color: #9ca3af;
+  color: #fff;
+  cursor: default;
+}
+
+.report-action-group {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-top: 0.75rem;
+  align-items: center;
+}
+
+.report-action-btn {
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 0.65rem 1.5rem;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.report-action-btn svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.report-action-btn--excel {
+  border-color: #2563eb;
+  color: #2563eb;
+  background-color: #eff6ff;
+}
+
+.report-action-btn--excel:hover {
+  background-color: #dbeafe;
+}
+
+.report-action-btn--pdf {
+  border-color: #047857;
+  color: #047857;
+  background-color: #dcfce7;
+}
+
+.report-action-btn--pdf:hover {
+  background-color: #bbf7d0;
+}
+
+/* Attendance status badges (Semester Wise Attendance Report) */
+.badge-success,
+.badge-warning,
+.badge-danger {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.badge-success {
+  background-color: #d1fae5;
+  color: #065f46;
+}
+.badge-warning {
+  background-color: #fef3c7;
+  color: #92400e;
+}
+.badge-danger {
+  background-color: #fee2e2;
+  color: #991b1b;
+}

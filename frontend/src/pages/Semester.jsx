@@ -1,9 +1,22 @@
 import { useState, useEffect } from 'react'
+import { useAuth } from '../context/AuthContext'
 import { FiLayers, FiPlus, FiEdit, FiTrash2, FiX, FiSearch, FiGrid as FiGridIcon, FiList } from 'react-icons/fi'
 
 const API_BASE = 'http://127.0.0.1:5001/api/semesters'
 
+/** Format a date string for display only (e.g. "01 Jun 2025"). Does not change stored value. */
+function formatSemesterDateDisplay(dateStr) {
+    if (!dateStr) return '-'
+    const d = new Date(dateStr)
+    if (isNaN(d.getTime())) return dateStr
+    const day = String(d.getDate()).padStart(2, '0')
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+    return `${day} ${months[d.getMonth()]} ${d.getFullYear()}`
+}
+
 const Semester = () => {
+    const { user } = useAuth()
+    const isAdmin = (user?.userType || '').toLowerCase() === 'admin'
     const [data, setData] = useState([])
     const [loading, setLoading] = useState(true)
     const [showModal, setShowModal] = useState(false)
@@ -17,6 +30,7 @@ const Semester = () => {
         start_date: '',
         end_date: ''
     })
+    const [errors, setErrors] = useState({})
 
     useEffect(() => {
         fetchData()
@@ -48,6 +62,7 @@ const Semester = () => {
     const handleCreate = () => {
         setEditingItem(null)
         setFormData({ semester_number: '', semester_name: '', start_date: '', end_date: '' })
+        setErrors({})
         setShowModal(true)
     }
 
@@ -59,6 +74,7 @@ const Semester = () => {
             start_date: item.start_date || '',
             end_date: item.end_date || ''
         })
+        setErrors({})
         setShowModal(true)
     }
 
@@ -80,8 +96,52 @@ const Semester = () => {
         }
     }
 
+    const validateForm = () => {
+        const validationErrors = {}
+        if (!formData.semester_number || Number.isNaN(Number(formData.semester_number))) {
+            validationErrors.semester_number = 'Semester number is required.'
+        }
+        if (!formData.semester_name?.trim()) {
+            validationErrors.semester_name = 'Semester name is required.'
+        }
+        if (!formData.start_date) {
+            validationErrors.start_date = 'Start date is required.'
+        }
+        if (!formData.end_date) {
+            validationErrors.end_date = 'End date is required.'
+        }
+        if (formData.start_date && formData.end_date && formData.start_date > formData.end_date) {
+            validationErrors.end_date = 'End date must be after start date.'
+        }
+        setErrors(validationErrors)
+        return Object.keys(validationErrors).length === 0
+    }
+
+    const toggleButtonBaseStyle = {
+        width: '36px',
+        height: '36px',
+        borderRadius: '8px',
+        border: '1px solid #e5e7eb',
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        cursor: 'pointer',
+        transition: 'all 0.2s ease',
+        boxShadow: '0 4px 10px rgba(15, 23, 42, 0.12)'
+    }
+
+    const getToggleStyle = (active) => ({
+        ...toggleButtonBaseStyle,
+        borderColor: active ? '#1d4ed8' : '#e5e7eb',
+        backgroundColor: active ? '#dbeafe' : '#ffffff',
+        color: active ? '#1d4ed8' : '#475467'
+    })
+
     const handleSubmit = async (e) => {
         e.preventDefault()
+        if (!validateForm()) {
+            return
+        }
         try {
             const url = editingItem ? `${API_BASE}/${editingItem.semester_id}` : API_BASE
             const method = editingItem ? 'PUT' : 'POST'
@@ -93,6 +153,7 @@ const Semester = () => {
             if (response.ok) {
                 setShowModal(false)
                 fetchData()
+                alert(editingItem ? 'Successfully updated' : 'Successfully added')
             } else {
                 const error = await response.json()
                 alert(error.error || 'Failed to save')
@@ -131,21 +192,57 @@ const Semester = () => {
 
     return (
         <div className="w-full" style={{ backgroundColor: '#f5f5f5', minHeight: 'calc(100vh - 128px)', paddingTop: '24px' }}>
-            {/* Page title */}
-            <div className="mb-6" style={{ marginTop: '20px', marginBottom: '20px' }}>
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3" style={{ marginTop: '20px', marginBottom: '20px' }}>
                 <h1 className="text-2xl font-bold text-gray-800 flex items-center gap-2" style={{ fontSize: '24px', fontWeight: 700, color: '#1f2937' }}>
                     <FiLayers className="text-blue-600" size={24} />
                     Semester Management
                 </h1>
+                <div className="flex items-center gap-2">
+                    <button
+                        type="button"
+                        onClick={() => setViewMode('card')}
+                        title="Card view"
+                        style={getToggleStyle(viewMode === 'card')}
+                    >
+                        <FiGridIcon size={16} />
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setViewMode('table')}
+                        title="Table view"
+                        style={getToggleStyle(viewMode === 'table')}
+                    >
+                        <FiList size={16} />
+                    </button>
+                    {isAdmin && (
+                    <button
+                        type="button"
+                        onClick={handleCreate}
+                        className="inline-flex items-center justify-center text-sm font-semibold text-white transition-colors duration-150"
+                        style={{
+                            padding: '9px 18px',
+                            borderRadius: '10px',
+                            backgroundColor: '#2563EB',
+                            border: 'none',
+                            height: '40px',
+                            boxShadow: '0 6px 16px rgba(15, 23, 42, 0.2)',
+                            color: '#ffffff'
+                        }}
+                        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#1D4ED8')}
+                        onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#2563EB')}
+                    >
+                        <FiPlus className="mr-1" />
+                        Add Semester
+                    </button>
+                    )}
+                </div>
             </div>
 
-            {/* Search + view toggle + Add bar (Batch-style) */}
             <div
-                className="bg-white rounded-lg shadow-sm mb-6 flex items-center justify-between"
+                className="bg-white rounded-lg shadow-sm mb-6 flex items-center gap-4"
                 style={{ padding: '12px 16px', border: '1px solid #e5e7eb' }}
             >
-                {/* Search */}
-                <div className="relative flex-1" style={{ minWidth: '300px' }}>
+                <div className="relative flex-1" style={{ minWidth: '260px' }}>
                     <FiSearch
                         className="absolute top-1/2 transform -translate-y-1/2 text-gray-400"
                         style={{ fontSize: '18px', left: '10px' }}
@@ -158,68 +255,6 @@ const Semester = () => {
                         className="w-full pr-4 py-2 rounded-md text-sm border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                         style={{ height: '40px', paddingLeft: '40px' }}
                     />
-                </div>
-
-                {/* Right side: view toggles + Add Semester */}
-                <div className="flex items-center" style={{ marginLeft: '16px', gap: '8px' }}>
-                    {/* Card view toggle */}
-                    <button
-                        type="button"
-                        onClick={() => setViewMode('card')}
-                        style={{
-                            width: '32px',
-                            height: '32px',
-                            borderRadius: '6px',
-                            border: '1px solid #e5e7eb',
-                            backgroundColor: viewMode === 'card' ? '#2563EB' : '#ffffff',
-                            color: viewMode === 'card' ? '#ffffff' : '#4b5563',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            cursor: 'pointer'
-                        }}
-                    >
-                        <FiGridIcon size={16} />
-                    </button>
-
-                    {/* Table view toggle */}
-                    <button
-                        type="button"
-                        onClick={() => setViewMode('table')}
-                        style={{
-                            width: '32px',
-                            height: '32px',
-                            borderRadius: '6px',
-                            border: '1px solid #e5e7eb',
-                            backgroundColor: viewMode === 'table' ? '#2563EB' : '#ffffff',
-                            color: viewMode === 'table' ? '#ffffff' : '#4b5563',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            cursor: 'pointer'
-                        }}
-                    >
-                        <FiList size={16} />
-                    </button>
-
-                    {/* Add Semester button */}
-                    <button
-                        type="button"
-                        onClick={handleCreate}
-                        className="inline-flex items-center justify-center px-4 py-2 rounded-md text-sm font-medium transition-colors"
-                        style={{
-                            height: '40px',
-                            minWidth: '140px',
-                            backgroundColor: '#2563EB',
-                            color: '#FFFFFF',
-                            border: 'none'
-                        }}
-                        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#1D4ED8')}
-                        onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#2563EB')}
-                    >
-                        <FiPlus className="mr-1" />
-                        Add Semester
-                    </button>
                 </div>
             </div>
 
@@ -252,30 +287,31 @@ const Semester = () => {
                                 {/* Dates */}
                                 <div className="space-y-1 mb-4 text-xs text-gray-700">
                                     <p>
-                                        <span className="font-medium">Start:</span> {item.start_date}
+                                        <span className="font-medium">Start:</span> {formatSemesterDateDisplay(item.start_date)}
                                     </p>
                                     <p>
-                                        <span className="font-medium">End:</span> {item.end_date}
+                                        <span className="font-medium">End:</span> {formatSemesterDateDisplay(item.end_date)}
                                     </p>
                                 </div>
 
                                 {/* Actions - Edit & Delete on the right with padding */}
-                                <div className="flex items-center justify-end gap-3 mt-2">
+                                <div className="flex items-center justify-end gap-6 mt-2">
                                     <button
                                         type="button"
                                         onClick={() => handleEdit(item)}
-                                        className="inline-flex items-center justify-center rounded-md text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors"
-                                        style={{ padding: '8px 14px' }}
+                                        className="inline-flex items-center gap-1 text-sm text-blue-600 hover:text-blue-800 focus:outline-none"
                                     >
-                                        Edit
+                                        <FiEdit className="h-4 w-4" />
+                                        <span>Edit</span>
                                     </button>
                                     <button
                                         type="button"
                                         onClick={() => handleDelete(item.semester_id)}
-                                        className="inline-flex items-center justify-center rounded-md text-xs font-medium text-red-600 border border-red-200 hover:bg-red-50 transition-colors"
-                                        style={{ padding: '8px 14px' }}
+                                        className="inline-flex items-center gap-1 text-sm text-red-600 hover:text-red-800 focus:outline-none"
+                                        style={{ marginLeft: '10px' }}
                                     >
-                                        Delete
+                                        <FiTrash2 className="h-4 w-4" />
+                                        <span>Delete</span>
                                     </button>
                                 </div>
                             </div>
@@ -325,28 +361,31 @@ const Semester = () => {
                                             {item.semester_name || '-'}
                                         </td>
                                         <td className="px-4 py-2 text-gray-700" style={{ fontSize: '14px' }}>
-                                            {item.start_date}
+                                            {formatSemesterDateDisplay(item.start_date)}
                                         </td>
                                         <td className="px-4 py-2 text-gray-700" style={{ fontSize: '14px' }}>
-                                            {item.end_date}
+                                            {formatSemesterDateDisplay(item.end_date)}
                                         </td>
                                         <td className="px-4 py-2 text-right">
-                                            <button
-                                                type="button"
-                                                onClick={() => handleEdit(item)}
-                                                className="inline-flex items-center justify-center rounded-md text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors mr-2"
-                                                style={{ padding: '6px 12px' }}
-                                            >
-                                                Edit
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => handleDelete(item.semester_id)}
-                                                className="inline-flex items-center justify-center rounded-md text-xs font-medium text-red-600 border border-red-200 hover:bg-red-50 transition-colors"
-                                                style={{ padding: '6px 12px' }}
-                                            >
-                                                Delete
-                                            </button>
+                                            <div className="flex items-center justify-end gap-4">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleEdit(item)}
+                                                    className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-800 focus:outline-none"
+                                                >
+                                                    <FiEdit className="w-4 h-4" />
+                                                    <span>Edit</span>
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleDelete(item.semester_id)}
+                                                    className="inline-flex items-center gap-1 text-xs font-medium text-red-600 hover:text-red-800 focus:outline-none"
+                                                    style={{ marginLeft: '10px' }}
+                                                >
+                                                    <FiTrash2 className="w-4 h-4" />
+                                                    <span>Delete</span>
+                                                </button>
+                                            </div>
                                         </td>
                                     </tr>
                                 ))
@@ -427,7 +466,7 @@ const Semester = () => {
                         <form onSubmit={handleSubmit} style={{ padding: '20px 24px' }}>
                             <div style={{ marginBottom: '16px' }}>
                                 <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
-                                    Semester Number
+                                    Semester Number <span className="text-red-600">*</span>
                                 </label>
                                 <input
                                     type="number"
@@ -444,10 +483,13 @@ const Semester = () => {
                                     className="w-full border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all"
                                     style={{ padding: '10px 14px', height: '44px', fontSize: '14px' }}
                                 />
+                                {errors.semester_number && (
+                                    <p className="text-xs text-red-600 mt-1">{errors.semester_number}</p>
+                                )}
                             </div>
                             <div style={{ marginBottom: '16px' }}>
                                 <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
-                                    Semester Name
+                                    Semester Name <span className="text-red-600">*</span>
                                 </label>
                                 <input
                                     type="text"
@@ -457,10 +499,13 @@ const Semester = () => {
                                     placeholder="e.g., Fall 2024"
                                     style={{ padding: '10px 14px', height: '44px', fontSize: '14px' }}
                                 />
+                                {errors.semester_name && (
+                                    <p className="text-xs text-red-600 mt-1">{errors.semester_name}</p>
+                                )}
                             </div>
                             <div style={{ marginBottom: '16px' }}>
                                 <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
-                                    Start Date
+                                    Start Date <span className="text-red-600">*</span>
                                 </label>
                                 <input
                                     type="date"
@@ -470,10 +515,13 @@ const Semester = () => {
                                     className="w-full border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all"
                                     style={{ padding: '10px 14px', height: '44px', fontSize: '14px' }}
                                 />
+                                {errors.start_date && (
+                                    <p className="text-xs text-red-600 mt-1">{errors.start_date}</p>
+                                )}
                             </div>
                             <div style={{ marginBottom: '16px' }}>
                                 <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
-                                    End Date
+                                    End Date <span className="text-red-600">*</span>
                                 </label>
                                 <input
                                     type="date"
@@ -483,6 +531,9 @@ const Semester = () => {
                                     className="w-full border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all"
                                     style={{ padding: '10px 14px', height: '44px', fontSize: '14px' }}
                                 />
+                                {errors.end_date && (
+                                    <p className="text-xs text-red-600 mt-1">{errors.end_date}</p>
+                                )}
                             </div>
 
                             <div className="flex justify-end pt-4">

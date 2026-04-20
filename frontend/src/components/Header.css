@@ -1,0 +1,181 @@
+.profile-dropdown {
+    position: absolute;
+    right: 0;
+    top: 100%;
+    margin-top: 8px;
+    border-radius: 12px;
+    border: 1px solid #e5e7eb;
+    background-color: #fff;
+    min-width: 300px;
+    z-index: 1000;
+    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.15);
+}
+
+.profile-dropdown form {
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.profile-dropdown label {
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #6b7280;
+    margin-bottom: 4px;
+}
+
+.profile-dropdown input {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid #d1d5db;
+    font-size: 13px;
+    background-color: #f9fafb;
+    transition: border 0.15s ease;
+}
+
+.profile-dropdown input:focus {
+    border-color: #2563eb;
+    background-color: #fff;
+    outline: none;
+}
+
+.profile-dropdown button {
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: none;
+    background-color: #2563eb;
+    color: #fff;
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.profile-dropdown button:hover:not(:disabled) {
+    background-color: #1d4ed8;
+}
+
+.profile-dropdown button:disabled {
+    opacity: 0.7;
+    cursor: not-allowed;
+}
+
+/* Modal styles for profile edit (top-right profile click) */
+.profile-modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 6, 23, 0.45);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2000;
+    padding: 20px;
+}
+
+.profile-modal {
+    width: 100%;
+    max-width: 520px;
+    background: #ffffff;
+    border-radius: 12px;
+    box-shadow: 0 24px 60px rgba(2, 6, 23, 0.18);
+    padding: 20px 20px 16px;
+    position: relative;
+    transform: scale(0.98);
+    opacity: 0;
+    animation: modalIn 220ms cubic-bezier(.2, .9, .3, 1) forwards;
+}
+
+.profile-modal-close {
+    position: absolute;
+    right: 12px;
+    top: 10px;
+    border: none;
+    background: transparent;
+    font-size: 20px;
+    cursor: pointer;
+    color: #334155;
+}
+
+.profile-modal h2 {
+    margin: 2px 0 12px 0;
+    font-size: 18px;
+    color: #07203f;
+}
+
+.profile-modal-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.profile-modal-form .form-row {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+}
+
+.profile-modal-form .form-row label {
+    display: block;
+    font-size: 13px;
+    font-weight: 500;
+    color: #333333 !important;
+    margin-bottom: 6px;
+}
+
+.profile-modal-form .form-row input {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid #d1d5db;
+    font-size: 14px;
+    outline: none;
+    background-color: #ffffff;
+}
+
+.profile-modal-form .form-row input:focus {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+.profile-modal-form .form-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    margin-top: 8px;
+}
+
+.profile-modal-form .btn-cancel {
+    background: #ffffff;
+    color: #374151;
+    border: 1px solid #e5e7eb;
+    padding: 8px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.profile-modal-form .btn-save {
+    background: #2563eb;
+    color: #ffffff;
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+/* Ensure modal content is not affected by any global header color rules */
+.profile-modal * {
+    color: #333333 !important;
+}
+
+@keyframes modalIn {
+    to {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+

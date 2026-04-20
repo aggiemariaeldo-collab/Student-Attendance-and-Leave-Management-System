@@ -1,111 +1,230 @@
-import { useState, useEffect } from 'react'
-import { FiFileText, FiPlus, FiCheck, FiX, FiEye, FiSearch, FiCalendar } from 'react-icons/fi'
+import { useState, useEffect, useCallback, useMemo } from 'react'
+import { FiPlus, FiSearch } from 'react-icons/fi'
+import { useAuth } from '../context/AuthContext'
+import './Leave.css'
 
-const API_BASE = 'http://127.0.0.1:5001/api/leave'
-const DEPT_API = 'http://127.0.0.1:5001/api/departments'
-const PROG_API = 'http://127.0.0.1:5001/api/programs'
-const SEM_API = 'http://127.0.0.1:5001/api/semesters'
-const BATCH_API = 'http://127.0.0.1:5001/api/batches'
-const STUDENT_API = 'http://127.0.0.1:5001/api/students'
+const API_BASE = 'http://127.0.0.1:5001'
+const LEAVE_API = `${API_BASE}/api/leave-applications`
+
+const dummyLeaveData = [
+    {
+        leave_id: 101,
+        student_name: 'Dhanya Ramesh',
+        enrollment_number: 'dhanya',
+        program_name: 'BSc Computer Science',
+        department_name: 'Computer Science',
+        reason: 'Medical Leave',
+        start_date: '2025-02-01',
+        end_date: '2025-02-03',
+        total_days: 3,
+        status: 'pending'
+    },
+    {
+        leave_id: 102,
+        student_name: 'Amrita Rao',
+        enrollment_number: 'ENR2024007',
+        program_name: 'BSc Mathematics',
+        department_name: 'Mathematics',
+        reason: 'Family Emergency',
+        start_date: '2025-02-10',
+        end_date: '2025-02-11',
+        total_days: 2,
+        status: 'approved'
+    },
+    {
+        leave_id: 103,
+        student_name: 'Rahul Kumar',
+        enrollment_number: 'ENR2024008',
+        program_name: 'BCom Finance',
+        department_name: 'Commerce',
+        reason: 'Conference Leave',
+        start_date: '2025-01-20',
+        end_date: '2025-01-22',
+        total_days: 3,
+        status: 'rejected'
+    }
+]
+
+const initialFormState = {
+    from_date: '',
+    to_date: '',
+    leave_type: '',
+    reason: ''
+}
 
 const Leave = () => {
+    const { user } = useAuth()
+    const userType = (user?.userType || '').toLowerCase()
+    const isStudent = userType === 'student'
+    // Treat both 'staff' and 'faculty' as staff for leave approval permissions
+    const isStaff = userType === 'staff' || userType === 'faculty'
+    // tolerate multiple possible shapes for the auth user object
+    const studentId = user?.studentId || user?.student_id || user?.id || null
+    const enrollmentNumber = user?.enrollmentNumber || user?.enrollment_number || ''
+    const staffFacultyId = user?.facultyId || user?.faculty_id || user?.userId || user?.user_id || null
+
     const [data, setData] = useState([])
-    const [allData, setAllData] = useState([]) // Store all data for filtering
+    const [allData, setAllData] = useState([])
     const [loading, setLoading] = useState(true)
     const [showApplyModal, setShowApplyModal] = useState(false)
     const [searchTerm, setSearchTerm] = useState('')
-    const [filterDepartment, setFilterDepartment] = useState('')
-    const [filterProgram, setFilterProgram] = useState('')
-    const [filterSemester, setFilterSemester] = useState('')
+    const [filterDept, setFilterDept] = useState('')
+    const [filterProg, setFilterProg] = useState('')
+    const [filterBatch, setFilterBatch] = useState('')
+    const [filterClass, setFilterClass] = useState('')
+    const [leaveFormData, setLeaveFormData] = useState(initialFormState)
+    const [approvingId, setApprovingId] = useState(null)
+    const [coordinatorBatches, setCoordinatorBatches] = useState(new Set())
     const [departments, setDepartments] = useState([])
     const [programs, setPrograms] = useState([])
-    const [semesters, setSemesters] = useState([])
     const [batches, setBatches] = useState([])
-    const [students, setStudents] = useState([])
-    const [filteredStudents, setFilteredStudents] = useState([])
-    const [leaveFormData, setLeaveFormData] = useState({
-        batch_id: '',
-        student_id: '',
-        from_date: '',
-        to_date: '',
-        leave_type: '',
-        reason: ''
-    })
+    const [classes, setClasses] = useState([])
 
-    const leaveTypes = ['Sick Leave', 'Casual Leave', 'Vacation', 'Emergency Leave', 'Other']
+    // Restrict student leave types to only the allowed options
+    const leaveTypes = ['Sink Leave', 'Medical Leave']
 
+    // load coordinator allocations for staff to determine approval permission
     useEffect(() => {
-        fetchData()
-        fetchFilters()
-        fetchBatches()
-        fetchStudents()
-    }, [])
-
-    useEffect(() => {
-        // Filter students based on selected batch/class
-        if (leaveFormData.batch_id) {
-            const filtered = students.filter(s => s.batch_id === Number(leaveFormData.batch_id))
-            setFilteredStudents(filtered)
-            // Reset student selection when batch changes
-            if (leaveFormData.student_id && !filtered.find(s => s.student_id === Number(leaveFormData.student_id))) {
-                setLeaveFormData(prev => ({ ...prev, student_id: '' }))
+        const loadCoordinatorAllocations = async () => {
+            if (!isStaff || !staffFacultyId) return
+            try {
+                const res = await fetch('http://127.0.0.1:5001/api/batch-coordinator-allocation')
+                if (!res.ok) return
+                const all = await res.json()
+                const batches = new Set()
+                all.forEach((row) => {
+                    if (Number(row.faculty_id) === Number(staffFacultyId) && row.status === 'active') {
+                        if (row.batch_id) batches.add(Number(row.batch_id))
+                    }
+                })
+                setCoordinatorBatches(batches)
+            } catch (e) {
+                console.error('Failed to load coordinator allocations', e)
             }
-        } else {
-            setFilteredStudents([])
-            setLeaveFormData(prev => ({ ...prev, student_id: '' }))
         }
-    }, [leaveFormData.batch_id, students])
+        loadCoordinatorAllocations()
+    }, [isStaff, staffFacultyId])
 
     useEffect(() => {
-        // Filter data whenever search term or filters change
+        fetchLeaveData()
+    }, [studentId, isStudent, isStaff, staffFacultyId])
+
+    useEffect(() => {
+        if (!isStaff) return
+        const load = async () => {
+            try {
+                const [d, p, b, c] = await Promise.all([
+                    fetch(`${API_BASE}/api/departments`).then(r => r.json()),
+                    fetch(`${API_BASE}/api/programs`).then(r => r.json()),
+                    fetch(`${API_BASE}/api/batches`).then(r => r.json()),
+                    fetch(`${API_BASE}/api/classes`).then(r => r.json())
+                ])
+                setDepartments(Array.isArray(d) ? d : [])
+                setPrograms(Array.isArray(p) ? p : [])
+                setBatches(Array.isArray(b) ? b : [])
+                setClasses(Array.isArray(c) ? c : [])
+            } catch (e) {
+                console.error('Failed to load filter options', e)
+            }
+        }
+        load()
+    }, [isStaff])
+
+    useEffect(() => {
         filterData()
-    }, [searchTerm, filterDepartment, filterProgram, filterSemester, allData])
+    }, [searchTerm, filterDept, filterProg, filterBatch, filterClass, allData])
 
-    const fetchFilters = async () => {
-        try {
-            const [deptRes, progRes, semRes] = await Promise.all([
-                fetch(DEPT_API),
-                fetch(PROG_API),
-                fetch(SEM_API)
-            ])
-            const [deptData, progData, semData] = await Promise.all([
-                deptRes.json(),
-                progRes.json(),
-                semRes.json()
-            ])
-
-            setDepartments(Array.isArray(deptData) ? deptData.filter(d => d.status === 'active') : [])
-            setPrograms(Array.isArray(progData) ? progData.filter(p => p.status === 'active') : [])
-            setSemesters(Array.isArray(semData) ? semData : [])
-        } catch (error) {
-            console.error('Error fetching filters:', error)
+    const normalizeLeave = (item) => {
+        const name =
+            item.student_name ||
+            `${item.first_name || ''} ${item.last_name || ''}`.trim() ||
+            'Unknown Student'
+        return {
+            leave_id: item.leave_id || item.leave_application_id,
+            student_name: name,
+            enrollment_number: item.enrollment_number || '',
+            program_name: item.program_name || '',
+            department_name: item.department_name || '',
+            department_id: item.department_id ?? null,
+            program_id: item.program_id ?? null,
+            batch_id: item.batch_id ?? item.batch ?? null,
+            class_id: item.class_id ?? null,
+            class_name: item.class_name || '',
+            reason: item.reason || item.leave_type || 'Leave Request',
+            start_date: item.start_date || item.from_date,
+            end_date: item.end_date || item.to_date,
+            total_days: item.total_days || item.number_of_days || 0,
+            leave_type: item.leave_type || '',
+            status: item.status || 'pending',
+            application_date: item.application_date || item.applied_date || item.applicationDate || null,
+            approved_by_name: item.approved_by_name || null
         }
     }
 
-    const fetchBatches = async () => {
+    const fetchLeaveData = async () => {
+        setLoading(true)
+        let normalized = []
         try {
-            const response = await fetch(BATCH_API)
+            const params = new URLSearchParams()
+            // Build query params robustly based on available IDs
+            if (isStudent && studentId) {
+                params.set('student_id', studentId)
+            } else if (!isStudent && isStaff && staffFacultyId) {
+                params.set('faculty_id', staffFacultyId)
+            }
+            const url = `${LEAVE_API}${params.toString() ? `?${params}` : ''}`
+            console.debug('Fetching leave data from', url)
+            const response = await fetch(url)
+            if (response.ok) {
             const result = await response.json()
-            setBatches(Array.isArray(result) ? result.filter(b => b.status === 'active') : [])
+                normalized = Array.isArray(result) ? result.map(normalizeLeave) : []
+            }
         } catch (error) {
-            console.error('Error fetching batches:', error)
+            console.error('Error fetching leave data:', error)
+        } finally {
+            setLoading(false)
         }
+
+        // Always use API response (normalized). If empty, show empty table rather than fallback dummy data.
+        setAllData(normalized)
     }
 
-    const fetchStudents = async () => {
-        try {
-            const response = await fetch(STUDENT_API)
-            const result = await response.json()
-            setStudents(Array.isArray(result) ? result : [])
-        } catch (error) {
-            console.error('Error fetching students:', error)
+    const filterData = () => {
+        const term = (searchTerm || '').toLowerCase()
+        let filtered = term
+            ? allData.filter(
+                  (item) =>
+                      item.student_name?.toLowerCase().includes(term) ||
+                      item.enrollment_number?.toLowerCase().includes(term)
+              )
+            : [...allData]
+        if (filterDept) filtered = filtered.filter((item) => String(item.department_id) === String(filterDept))
+        if (filterProg) filtered = filtered.filter((item) => String(item.program_id) === String(filterProg))
+        if (filterBatch) filtered = filtered.filter((item) => String(item.batch_id) === String(filterBatch))
+        if (filterClass) filtered = filtered.filter((item) => String(item.class_id) === String(filterClass))
+        setData(filtered)
+    }
+
+    // Group leave records by student for staff table: one row per leave, student info only on first row per student
+    const groupedByStudent = useMemo(() => {
+        if (!data.length) return []
+        const map = new Map()
+        for (const item of data) {
+            const key = item.enrollment_number || item.student_name || 'unknown'
+            if (!map.has(key)) map.set(key, [])
+            map.get(key).push(item)
         }
+        return Array.from(map.entries()).map(([_, leaves]) => ({ student: leaves[0], leaves }))
+    }, [data])
+
+    
+
+    const resetForm = () => {
+        setLeaveFormData({ ...initialFormState })
     }
 
     const handleLeaveSubmit = async (e) => {
         e.preventDefault()
-        
-        // Calculate number of days
         if (!leaveFormData.from_date || !leaveFormData.to_date) {
             alert('Please select both from and to dates')
             return
@@ -113,963 +232,412 @@ const Leave = () => {
 
         const fromDate = new Date(leaveFormData.from_date)
         const toDate = new Date(leaveFormData.to_date)
-        
         if (toDate < fromDate) {
             alert('To date must be after or equal to from date')
             return
         }
-
-        const diffTime = Math.abs(toDate - fromDate)
-        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1
-
         try {
-            // TODO: Replace with actual API endpoint when available
             const payload = {
-                ...leaveFormData,
-                batch_id: parseInt(leaveFormData.batch_id),
-                student_id: parseInt(leaveFormData.student_id),
-                number_of_days: diffDays,
+                student_id: Number(studentId),
+                batch_id: Number(user?.batchId) || null,
+                // program_id is now derived on the backend from the student record,
+                // so we intentionally do NOT send it from the frontend.
+                leave_type: leaveFormData.leave_type,
+                reason: leaveFormData.reason,
+                start_date: leaveFormData.from_date,
+                end_date: leaveFormData.to_date,
                 status: 'pending'
             }
-
-            console.log('Submitting leave application:', payload)
-            // const response = await fetch(API_BASE, {
-            //     method: 'POST',
-            //     headers: { 'Content-Type': 'application/json' },
-            //     body: JSON.stringify(payload)
-            // })
-            // if (response.ok) {
-            //     setShowApplyModal(false)
-            //     setLeaveFormData({
-            //         batch_id: '',
-            //         student_id: '',
-            //         from_date: '',
-            //         to_date: '',
-            //         leave_type: '',
-            //         reason: ''
-            //     })
-            //     fetchData()
-            //     alert('Leave application submitted successfully!')
-            // } else {
-            //     const error = await response.json()
-            //     alert(error.error || 'Failed to submit leave application')
-            // }
-            
-            // For now, just show success message
+            const response = await fetch(LEAVE_API, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(payload)
+            })
+            if (!response.ok) {
+                const error = await response.json()
+                throw new Error(error.message || 'Unable to save leave application')
+            }
             alert('Leave application submitted successfully!')
             setShowApplyModal(false)
-            setLeaveFormData({
-                batch_id: '',
-                student_id: '',
-                from_date: '',
-                to_date: '',
-                leave_type: '',
-                reason: ''
-            })
-            fetchData()
+            resetForm()
+            fetchLeaveData()
         } catch (error) {
             console.error('Error submitting leave application:', error)
-            alert('Failed to submit leave application')
+            alert(error.message || 'Failed to submit leave application')
         }
     }
 
-    const filterData = () => {
-        let filtered = [...allData]
-
-        // Search by student name
-        if (searchTerm) {
-            const term = searchTerm.toLowerCase()
-            filtered = filtered.filter(item => 
-                `${item.first_name} ${item.last_name}`.toLowerCase().includes(term) ||
-                item.enrollment_number?.toLowerCase().includes(term)
-            )
+    const handleLeaveAction = async (leaveId, action) => {
+        if (!staffFacultyId) {
+            alert('Unable to determine your faculty ID for this action.')
+            return
         }
 
-        // Filter by department
-        if (filterDepartment) {
-            filtered = filtered.filter(item => 
-                item.department_name === departments.find(d => d.department_id === Number(filterDepartment))?.department_name
-            )
-        }
-
-        // Filter by program
-        if (filterProgram) {
-            filtered = filtered.filter(item => 
-                item.program_name === programs.find(p => p.program_id === Number(filterProgram))?.program_name
-            )
-        }
-
-        // Filter by semester
-        if (filterSemester) {
-            filtered = filtered.filter(item => 
-                item.semester_name === semesters.find(s => s.semester_id === Number(filterSemester))?.semester_name ||
-                item.semester_name === semesters.find(s => s.semester_id === Number(filterSemester))?.semester_name || 
-                `Semester ${semesters.find(s => s.semester_id === Number(filterSemester))?.semester_number}` === item.semester_name
-            )
-        }
-
-        setData(filtered)
-    }
-
-    const fetchData = async () => {
+        setApprovingId(leaveId)
         try {
-            // TODO: Replace with actual API endpoint when available
-            // const response = await fetch(API_BASE)
-            // const result = await response.json()
-            // if (result && result.length > 0) {
-            //     setData(result)
-            //     return
-            // }
-            
-            // Dummy data - will be cleared once API returns real data
-            const dummyData = [
-                {
-                    leave_id: 1,
-                    first_name: 'John',
-                    last_name: 'Smith',
-                    enrollment_number: 'ENR2024001',
-                    program_name: 'BSc Computer Science',
-                    semester_name: 'Semester 3',
-                    department_name: 'Computer Science',
-                    leave_type: 'Sick Leave',
-                    from_date: '2024-05-20',
-                    to_date: '2024-05-22',
-                    number_of_days: 3,
-                    status: 'pending'
+            const response = await fetch(`${LEAVE_API}/${leaveId}/approve`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
                 },
-                {
-                    leave_id: 2,
-                    first_name: 'Emily',
-                    last_name: 'Johnson',
-                    enrollment_number: 'ENR2024002',
-                    program_name: 'BSc Mathematics',
-                    semester_name: 'Semester 2',
-                    department_name: 'Mathematics',
-                    leave_type: 'Casual Leave',
-                    from_date: '2024-05-21',
-                    to_date: '2024-05-21',
-                    number_of_days: 1,
-                    status: 'pending'
-                },
-                {
-                    leave_id: 3,
-                    first_name: 'Samuel',
-                    last_name: 'Davis',
-                    enrollment_number: 'ENR2024003',
-                    program_name: 'BSc Physics',
-                    semester_name: 'Semester 4',
-                    department_name: 'Physics',
-                    leave_type: 'Sick Leave',
-                    from_date: '2024-05-18',
-                    to_date: '2024-05-19',
-                    number_of_days: 2,
-                    status: 'approved'
-                },
-                {
-                    leave_id: 4,
-                    first_name: 'Sarah',
-                    last_name: 'Wilson',
-                    enrollment_number: 'ENR2024004',
-                    program_name: 'BSc Chemistry',
-                    semester_name: 'Semester 5',
-                    department_name: 'Chemistry',
-                    leave_type: 'Vacation',
-                    from_date: '2024-05-10',
-                    to_date: '2024-05-17',
-                    number_of_days: 8,
-                    status: 'rejected'
-                },
-                {
-                    leave_id: 5,
-                    first_name: 'James',
-                    last_name: 'Brown',
-                    enrollment_number: 'ENR2024005',
-                    program_name: 'BSc Computer Science',
-                    semester_name: 'Semester 3',
-                    department_name: 'Computer Science',
-                    leave_type: 'Sick Leave',
-                    from_date: '2024-05-15',
-                    to_date: '2024-05-16',
-                    number_of_days: 2,
-                    status: 'approved'
-                },
-                {
-                    leave_id: 6,
-                    first_name: 'Lisa',
-                    last_name: 'Miller',
-                    enrollment_number: 'ENR2024006',
-                    program_name: 'BSc Biology',
-                    semester_name: 'Semester 1',
-                    department_name: 'Biology',
-                    leave_type: 'Casual Leave',
-                    from_date: '2024-05-23',
-                    to_date: '2024-05-24',
-                    number_of_days: 2,
-                    status: 'pending'
-                }
-            ]
-            
-            setAllData(dummyData)
-            setData(dummyData)
+                body: JSON.stringify({ faculty_id: staffFacultyId, action })
+            })
+            const result = await response.json()
+            if (!response.ok) {
+                throw new Error(result.error || 'Failed to update leave request')
+            }
+            alert(`Leave ${action === 'approve' ? 'approved' : 'rejected'} successfully.`)
+            fetchLeaveData()
         } catch (error) {
-            console.error('Error fetching leave data:', error)
-            setData([])
+            console.error('Error updating leave:', error)
+            alert(error.message || 'Unable to update leave at this time.')
         } finally {
-            setLoading(false)
+            setApprovingId(null)
         }
-    }
-
-    const handleApprove = async (id) => {
-        // TODO: API integration
-        console.log('Approve leave:', id)
-        alert('Approve functionality will be connected to API later')
-    }
-
-    const handleReject = async (id) => {
-        // TODO: API integration
-        console.log('Reject leave:', id)
-        alert('Reject functionality will be connected to API later')
-    }
-
-    const handleView = (id) => {
-        // TODO: Show leave details
-        console.log('View leave:', id)
-        alert('View details functionality will be implemented later')
     }
 
     const formatDate = (dateString) => {
         if (!dateString) return '-'
         const date = new Date(dateString)
-        return date.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: 'numeric' })
+        return date.toLocaleDateString('en-US', {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric'
+        })
     }
 
+    
+
     return (
-        <div className="w-full" style={{ backgroundColor: '#f5f5f5', minHeight: '100vh', padding: '0' }}>
-            {/* Page title and New Application button */}
-            <div className="mb-6 flex justify-between items-center" style={{ marginTop: '20px', marginBottom: '20px' }}>
-                <h1 className="text-2xl font-bold text-gray-800" style={{ fontSize: '24px', fontWeight: '700', color: '#1f2937' }}>
-                    Leave Applications
-                </h1>
-                <button
-                    type="button"
-                    onClick={() => setShowApplyModal(true)}
-                    className="inline-flex items-center justify-center px-4 py-2 rounded-md text-sm font-medium transition-colors"
-                    style={{
-                        height: '40px',
-                        minWidth: '160px',
-                        backgroundColor: '#2563EB',
-                        color: '#FFFFFF',
-                        border: 'none',
-                        cursor: 'pointer'
-                    }}
-                    onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#1D4ED8')}
-                    onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#2563EB')}
-                >
-                    <FiPlus className="mr-2" size={16} />
-                    New Application
-                </button>
+        <div className="leave-page">
+            <div className="leave-header">
+                <div>
+                    <h1>Leave Applications</h1>
+                    <p>{isStudent ? 'Showing leaves you have applied for.' : 'Manage leave applications for all students.'}</p>
+                </div>
+                {isStudent && (
+                    <button type="button" onClick={() => setShowApplyModal(true)} className="leave-action-btn">
+                        <FiPlus size={16} />
+                        Apply Leave
+                    </button>
+                )}
             </div>
 
-            {/* Search and Filter Bar */}
-            <div
-                className="bg-white rounded-lg shadow-sm mb-6 flex items-center justify-between"
-                style={{ padding: '12px 16px', border: '1px solid #e5e7eb' }}
-            >
-                {/* Search */}
-                <div className="relative flex-1" style={{ minWidth: '300px' }}>
-                    <FiSearch
-                        className="absolute top-1/2 transform -translate-y-1/2 text-gray-400"
-                        style={{ fontSize: '18px', left: '10px' }}
-                    />
-                    <input
-                        type="text"
-                        placeholder="Search by student name..."
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        className="w-full pr-4 py-2 rounded-md text-sm border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                        style={{ height: '40px', paddingLeft: '40px' }}
-                    />
-                </div>
-
-                {/* Filters */}
-                <div className="flex items-center gap-3" style={{ marginLeft: '16px' }}>
-                    {/* Department Filter */}
-                    <div>
+            {/* Filters for staff/admin view */}
+            {!isStudent && (
+                <div className="leave-filters-bar">
+                    <div className="leave-filter" style={{ minWidth: '200px' }}>
+                        <span className="filter-label">Department</span>
                         <select
-                            value={filterDepartment}
-                            onChange={(e) => {
-                                setFilterDepartment(e.target.value)
-                                setFilterProgram('') // Reset program when department changes
-                            }}
-                            className="text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                            style={{
-                                minWidth: '160px',
-                                padding: '8px 12px',
-                                height: '40px',
-                                backgroundColor: '#ffffff',
-                                cursor: 'pointer'
-                            }}
+                            value={filterDept}
+                            onChange={(e) => setFilterDept(e.target.value)}
+                            className="filter-select"
                         >
-                            <option value="">All Departments</option>
-                            {departments.map((dept) => (
-                                <option key={dept.department_id} value={dept.department_id}>
-                                    {dept.department_name}
-                                </option>
+                            <option value="">All</option>
+                            {departments.map((d) => (
+                                <option key={d.department_id} value={d.department_id}>{d.department_name || d.name}</option>
                             ))}
                         </select>
                     </div>
-
-                    {/* Program Filter */}
-                    <div>
+                    <div className="leave-filter" style={{ minWidth: '200px' }}>
+                        <span className="filter-label">Program</span>
                         <select
-                            value={filterProgram}
-                            onChange={(e) => setFilterProgram(e.target.value)}
-                            className="text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                            style={{
-                                minWidth: '160px',
-                                padding: '8px 12px',
-                                height: '40px',
-                                backgroundColor: '#ffffff',
-                                cursor: 'pointer'
-                            }}
+                            value={filterProg}
+                            onChange={(e) => setFilterProg(e.target.value)}
+                            className="filter-select"
                         >
-                            <option value="">All Programs</option>
-                            {programs
-                                .filter((p) =>
-                                    filterDepartment
-                                        ? p.department_id === Number(filterDepartment)
-                                        : true
-                                )
-                                .map((prog) => (
-                                    <option key={prog.program_id} value={prog.program_id}>
-                                        {prog.program_name}
-                                    </option>
-                                ))}
-                        </select>
-                    </div>
-
-                    {/* Semester Filter */}
-                    <div>
-                        <select
-                            value={filterSemester}
-                            onChange={(e) => setFilterSemester(e.target.value)}
-                            className="text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                            style={{
-                                minWidth: '160px',
-                                padding: '8px 12px',
-                                height: '40px',
-                                backgroundColor: '#ffffff',
-                                cursor: 'pointer'
-                            }}
-                        >
-                            <option value="">All Semesters</option>
-                            {semesters.map((sem) => (
-                                <option key={sem.semester_id} value={sem.semester_id}>
-                                    {sem.semester_name || `Semester ${sem.semester_number}`}
-                                </option>
+                            <option value="">All</option>
+                            {programs.map((p) => (
+                                <option key={p.program_id} value={p.program_id}>{p.program_name || p.name}</option>
                             ))}
                         </select>
                     </div>
+                    <div className="leave-filter" style={{ minWidth: '160px' }}>
+                        <span className="filter-label">Batch</span>
+                        <select
+                            value={filterBatch}
+                            onChange={(e) => setFilterBatch(e.target.value)}
+                            className="filter-select"
+                        >
+                            <option value="">All</option>
+                            {batches.map((b) => (
+                                <option key={b.batch_id} value={b.batch_id}>{b.batch_name || b.name}</option>
+                            ))}
+                        </select>
+                    </div>
+                    <div className="leave-filter" style={{ minWidth: '160px' }}>
+                        <span className="filter-label">Class</span>
+                        <select
+                            value={filterClass}
+                            onChange={(e) => setFilterClass(e.target.value)}
+                            className="filter-select"
+                        >
+                            <option value="">All</option>
+                            {classes.map((c) => (
+                                <option key={c.class_id} value={c.class_id}>{c.class_name || c.name}</option>
+                            ))}
+                        </select>
+                    </div>
+                    <div className="leave-filter" style={{ minWidth: '220px' }}>
+                        <span className="filter-label">Search</span>
+                        <div className="filter-input-wrapper">
+                            <FiSearch className="filter-icon" />
+                            <input
+                                type="text"
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                placeholder="Search by student name or enrollment..."
+                            />
+                        </div>
+                    </div>
                 </div>
-            </div>
+            )}
 
-            {/* Leave Applications Table */}
-            <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden" style={{ backgroundColor: '#ffffff', borderRadius: '8px' }}>
-                <div className="overflow-x-auto" style={{ width: '100%' }}>
-                    <table className="min-w-full" style={{ width: '100%', borderCollapse: 'collapse' }}>
-                        <thead className="bg-gray-50 border-b border-gray-200" style={{ backgroundColor: '#f9fafb' }}>
-                            <tr>
-                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" style={{ padding: '12px 24px', fontSize: '12px', fontWeight: '500', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                                    Student
-                                </th>
-                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" style={{ padding: '12px 24px', fontSize: '12px', fontWeight: '500', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                                    Department
-                                </th>
-                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" style={{ padding: '12px 24px', fontSize: '12px', fontWeight: '500', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                                    Program
-                                </th>
-                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" style={{ padding: '12px 24px', fontSize: '12px', fontWeight: '500', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                                    Semester
-                                </th>
-                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" style={{ padding: '12px 24px', fontSize: '12px', fontWeight: '500', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                                    Leave Type
-                                </th>
-                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" style={{ padding: '12px 24px', fontSize: '12px', fontWeight: '500', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                                    From Date
-                                </th>
-                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" style={{ padding: '12px 24px', fontSize: '12px', fontWeight: '500', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                                    To Date
-                                </th>
-                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" style={{ padding: '12px 24px', fontSize: '12px', fontWeight: '500', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                                    Number of Days
-                                </th>
-                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" style={{ padding: '12px 24px', fontSize: '12px', fontWeight: '500', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                                    Status
-                                </th>
-                                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider" style={{ padding: '12px 24px', fontSize: '12px', fontWeight: '500', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                                    Actions
-                                </th>
+            {isStudent ? (
+                <div className="leave-table-wrapper">
+                    <div className="overflow-x-auto">
+                        <table className="leave-table">
+                            <thead>
+                                <tr>
+                                    <th>From Date</th>
+                                    <th>To Date</th>
+                                    <th>Reason</th>
+                                    <th>Status</th>
+                                    <th>Applied Date</th>
                             </tr>
                         </thead>
-                        <tbody className="bg-white divide-y divide-gray-200" style={{ backgroundColor: '#ffffff' }}>
+                            <tbody>
                             {loading ? (
                                 <tr>
-                                    <td colSpan="10" className="px-6 py-4 text-center text-gray-500" style={{ padding: '16px 24px', fontSize: '14px', color: '#6b7280', textAlign: 'center' }}>
-                                        Loading leave applications...
+                                        <td colSpan={5} className="px-4 py-6 text-center text-gray-500">
+                                            Loading…
                                     </td>
                                 </tr>
                             ) : data.length === 0 ? (
                                 <tr>
-                                    <td colSpan="10" className="px-6 py-4 text-center text-gray-500" style={{ padding: '16px 24px', fontSize: '14px', color: '#6b7280', textAlign: 'center' }}>
-                                        No leave applications found. Click "New Application" to create one.
+                                        <td colSpan={5} className="px-4 py-6 text-center text-gray-500">
+                                            No leave applications found.
                                     </td>
                                 </tr>
                             ) : (
-                                data.map((item, index) => (
-                                    <tr 
-                                        key={item.leave_id} 
-                                        style={{ 
-                                            backgroundColor: index % 2 === 0 ? '#ffffff' : '#f9fafb',
-                                            borderBottom: '1px solid #e5e7eb'
-                                        }}
-                                    >
-                                        <td className="px-6 py-4 whitespace-nowrap" style={{ padding: '16px 24px', fontSize: '14px' }}>
-                                            <div className="flex items-center" style={{ display: 'flex', alignItems: 'center' }}>
-                                                <div
-                                                    style={{ 
-                                                        width: '40px', 
-                                                        height: '40px', 
-                                                        borderRadius: '50%', 
-                                                        backgroundColor: '#dbeafe', 
-                                                        display: 'flex', 
-                                                        alignItems: 'center', 
-                                                        justifyContent: 'center', 
-                                                        color: '#2563eb', 
-                                                        fontWeight: '600', 
-                                                        fontSize: '14px',
-                                                        flexShrink: 0
-                                                    }}
+                                    data.map((item) => (
+                                        <tr key={item.leave_id}>
+                                            <td>{formatDate(item.start_date)}</td>
+                                            <td>{formatDate(item.end_date)}</td>
+                                            <td>{item.reason || '-'}</td>
+                                            <td>
+                                                <span
+                                                    className={`status-pill ${
+                                                        item.status === 'approved'
+                                                            ? 'approved'
+                                                            : item.status === 'rejected'
+                                                                ? 'rejected'
+                                                                : 'pending'
+                                                    }`}
                                                 >
-                                                    {item.first_name?.[0] || 'U'}
-                                                </div>
-                                                <div className="ml-3" style={{ marginLeft: '12px' }}>
-                                                    <div className="text-sm font-medium text-gray-900" style={{ fontSize: '14px', fontWeight: '500', color: '#111827' }}>
-                                                        {item.first_name} {item.last_name}
+                                                    {item.status}
+                                                </span>
+                                            </td>
+                                            <td>{formatDate(item.application_date)}</td>
+                                        </tr>
+                                    ))
+                                )}
+                            </tbody>
+                        </table>
                                                     </div>
                                                 </div>
-                                            </div>
-                                        </td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500" style={{ padding: '16px 24px', fontSize: '14px', color: '#6b7280' }}>
-                                            {item.department_name || '-'}
-                                        </td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500" style={{ padding: '16px 24px', fontSize: '14px', color: '#6b7280' }}>
-                                            {item.program_name || '-'}
-                                        </td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500" style={{ padding: '16px 24px', fontSize: '14px', color: '#6b7280' }}>
-                                            {item.semester_name || '-'}
-                                        </td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900" style={{ padding: '16px 24px', fontSize: '14px', color: '#111827' }}>
-                                            {item.leave_type || '-'}
-                                        </td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500" style={{ padding: '16px 24px', fontSize: '14px', color: '#6b7280' }}>
-                                            {formatDate(item.from_date)}
-                                        </td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500" style={{ padding: '16px 24px', fontSize: '14px', color: '#6b7280' }}>
-                                            {formatDate(item.to_date)}
-                                        </td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500" style={{ padding: '16px 24px', fontSize: '14px', color: '#6b7280' }}>
-                                            {item.number_of_days || 0} {item.number_of_days === 1 ? 'Day' : 'Days'}
-                                        </td>
-                                        <td className="px-6 py-4 whitespace-nowrap" style={{ padding: '16px 24px' }}>
-                                            <span
-                                                style={{
-                                                    padding: '4px 10px',
-                                                    borderRadius: '9999px',
-                                                    fontSize: '12px',
-                                                    fontWeight: '600',
-                                                    display: 'inline-block',
-                                                    backgroundColor: item.status === 'pending' ? '#fef3c7' : item.status === 'approved' ? '#d1fae5' : item.status === 'rejected' ? '#fee2e2' : '#f3f4f6',
-                                                    color: item.status === 'pending' ? '#92400e' : item.status === 'approved' ? '#065f46' : item.status === 'rejected' ? '#991b1b' : '#374151'
-                                                }}
-                                            >
-                                                {item.status ? item.status.charAt(0).toUpperCase() + item.status.slice(1) : 'Pending'}
-                                            </span>
-                                        </td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium" style={{ padding: '16px 24px', textAlign: 'right' }}>
-                                            {item.status === 'pending' ? (
-                                                <button
-                                                    onClick={() => handleApprove(item.leave_id)}
-                                                    style={{ 
-                                                        display: 'inline-flex', 
-                                                        alignItems: 'center', 
-                                                        padding: '6px 12px', 
-                                                        borderRadius: '4px', 
-                                                        fontSize: '12px', 
-                                                        fontWeight: '500', 
-                                                        color: '#ffffff', 
-                                                        backgroundColor: '#16a34a', 
-                                                        border: 'none',
-                                                        cursor: 'pointer',
-                                                        transition: 'background-color 0.2s'
-                                                    }}
-                                                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#15803d'}
-                                                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#16a34a'}
-                                                >
-                                                    <FiCheck className="mr-1" size={14} style={{ marginRight: '4px' }} />
-                                                    Approve
-                                                </button>
-                                            ) : (
-                                                <button
-                                                    onClick={() => handleView(item.leave_id)}
-                                                    style={{ 
-                                                        display: 'inline-flex', 
-                                                        alignItems: 'center', 
-                                                        justifyContent: 'center', 
-                                                        width: '32px', 
-                                                        height: '32px', 
-                                                        borderRadius: '50%', 
-                                                        color: '#4b5563', 
-                                                        backgroundColor: '#f3f4f6', 
-                                                        border: 'none',
-                                                        cursor: 'pointer',
-                                                        transition: 'background-color 0.2s'
-                                                    }}
-                                                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#e5e7eb'}
-                                                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#f3f4f6'}
-                                                    title="View Details"
-                                                >
-                                                    <FiEye size={16} />
-                                                </button>
-                                            )}
+            ) : (
+                <div className="leave-table-wrapper">
+                    <div className="overflow-x-auto">
+                        <table className="leave-table">
+                            <thead>
+                                <tr>
+                                    <th>Student</th>
+                                    <th>Enrollment</th>
+                                    <th>Program</th>
+                                    <th>Department</th>
+                                    <th>Reason</th>
+                                    <th>From</th>
+                                    <th>To</th>
+                                    <th>Days</th>
+                                    <th>Status</th>
+                                    <th>Approved By</th>
+                                    {isStaff && <th>Action</th>}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {loading ? (
+                                    <tr>
+                                        <td colSpan={isStaff ? 11 : 10} className="px-4 py-6 text-center text-gray-500">
+                                            Loading leaves…
                                         </td>
                                     </tr>
-                                ))
-                            )}
+                                ) : data.length === 0 ? (
+                                    <tr>
+                                        <td colSpan={isStaff ? 11 : 10} className="px-4 py-6 text-center text-gray-500">
+                                            No leave applications found.
+                                        </td>
+                                    </tr>
+                                ) : (
+                                    groupedByStudent.flatMap(({ student, leaves }) =>
+                                        leaves.map((item, idx) => (
+                                            <tr key={item.leave_id}>
+                                                {idx === 0 ? (
+                                                    <>
+                                                        <td>{student.student_name}</td>
+                                                        <td>{student.enrollment_number || '-'}</td>
+                                                        <td>{student.program_name || '-'}</td>
+                                                        <td>{student.department_name || '-'}</td>
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <td className="leave-group-empty"></td>
+                                                        <td className="leave-group-empty"></td>
+                                                        <td className="leave-group-empty"></td>
+                                                        <td className="leave-group-empty"></td>
+                                                    </>
+                                                )}
+                                                <td>{item.reason || '-'}</td>
+                                                <td>{formatDate(item.start_date)}</td>
+                                                <td>{formatDate(item.end_date)}</td>
+                                                <td>{item.total_days}</td>
+                                                <td>
+                                                    <span
+                                                        className={`status-pill ${
+                                                            item.status === 'approved'
+                                                                ? 'approved'
+                                                                : item.status === 'rejected'
+                                                                    ? 'rejected'
+                                                                    : 'pending'
+                                                        }`}
+                                                    >
+                                                        {item.status}
+                                                    </span>
+                                                </td>
+                                                <td>{item.approved_by_name || '—'}</td>
+                                                {isStaff && (
+                                                    <td>
+                                                        {item.status === 'pending' ? (
+                                                            (() => {
+                                                                const canApprove = coordinatorBatches.has(Number(item.batch_id))
+                                                                if (!canApprove) {
+                                                                    return <span className="text-xs text-gray-400">Not permitted</span>
+                                                                }
+                                                                return (
+                                                                    <div style={{ display: 'flex', gap: '6px' }}>
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => handleLeaveAction(item.leave_id, 'approve')}
+                                                                            disabled={approvingId === item.leave_id}
+                                                                            className="leave-approve-btn"
+                                                                        >
+                                                                            {approvingId === item.leave_id ? 'Updating…' : 'Approve'}
+                                                                        </button>
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => handleLeaveAction(item.leave_id, 'reject')}
+                                                                            disabled={approvingId === item.leave_id}
+                                                                            className="leave-reject-btn"
+                                                                        >
+                                                                            Reject
+                                                                        </button>
+                                                                    </div>
+                                                                )
+                                                            })()
+                                                        ) : (
+                                                            <span className="text-xs text-gray-400">—</span>
+                                                        )}
+                                                    </td>
+                                                )}
+                                            </tr>
+                                        ))
+                                    )
+                                )}
                         </tbody>
                     </table>
                 </div>
             </div>
+            )}
 
-            {/* Apply Leave Modal */}
+            {/* Co-curricular section removed per request */}
+
             {showApplyModal && (
-                <div
-                    className="modal-overlay"
-                    onClick={(e) => e.target === e.currentTarget && setShowApplyModal(false)}
-                    style={{
-                        position: 'fixed',
-                        inset: 0,
-                        backgroundColor: 'rgba(15, 23, 42, 0.45)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        zIndex: 9999,
-                        padding: '16px'
-                    }}
-                >
-                    <div
-                        className="modal-content"
-                        onClick={(e) => e.stopPropagation()}
-                        style={{
-                            width: '100%',
-                            maxWidth: '600px',
-                            borderRadius: '12px',
-                            backgroundColor: '#ffffff',
-                            boxShadow: '0 18px 40px rgba(15, 23, 42, 0.35)',
-                            overflow: 'hidden',
-                            animation: 'fadeIn 0.2s ease-out'
-                        }}
-                    >
-                        {/* Blue Header Bar */}
-                        <div
-                            style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'space-between',
-                                padding: '12px 24px',
-                                backgroundColor: '#2563EB'
-                            }}
-                        >
-                            <h2
-                                style={{
-                                    fontSize: '18px',
-                                    fontWeight: 600,
-                                    color: '#ffffff'
-                                }}
-                            >
-                                Leave Application
-                            </h2>
+                <div className="leave-modal-overlay">
+                    <div className="leave-modal">
+                        <div className="modal-header">
+                            <h2>Leave Application</h2>
                             <button
                                 type="button"
                                 onClick={() => {
                                     setShowApplyModal(false)
-                                    setLeaveFormData({
-                                        batch_id: '',
-                                        student_id: '',
-                                        from_date: '',
-                                        to_date: '',
-                                        leave_type: '',
-                                        reason: ''
-                                    })
-                                }}
-                                style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    width: '28px',
-                                    height: '28px',
-                                    borderRadius: '999px',
-                                    border: 'none',
-                                    background: 'transparent',
-                                    color: '#ffffff',
-                                    cursor: 'pointer'
+                                    resetForm()
                                 }}
                             >
-                                <FiX size={18} />
+                                ✕
                             </button>
                         </div>
-
-                        {/* Form Body */}
-                        <form onSubmit={handleLeaveSubmit} style={{ padding: '24px' }}>
-                            {/* Class Dropdown */}
-                            <div style={{ marginBottom: '20px' }}>
-                                <label
-                                    style={{
-                                        display: 'block',
-                                        fontSize: '14px',
-                                        fontWeight: 500,
-                                        color: '#374151',
-                                        marginBottom: '8px'
-                                    }}
-                                >
-                                    Class <span style={{ color: '#ef4444' }}>*</span>
-                                </label>
-                                <select
-                                    required
-                                    value={leaveFormData.batch_id}
-                                    onChange={(e) => setLeaveFormData({ ...leaveFormData, batch_id: e.target.value, student_id: '' })}
-                                    style={{
-                                        width: '100%',
-                                        padding: '10px 12px',
-                                        border: '1px solid #d1d5db',
-                                        borderRadius: '6px',
-                                        fontSize: '14px',
-                                        height: '44px',
-                                        backgroundColor: '#ffffff',
-                                        outline: 'none',
-                                        cursor: 'pointer',
-                                        transition: 'all 0.2s ease'
-                                    }}
-                                    onFocus={(e) => {
-                                        e.target.style.borderColor = '#2563eb'
-                                        e.target.style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)'
-                                    }}
-                                    onBlur={(e) => {
-                                        e.target.style.borderColor = '#d1d5db'
-                                        e.target.style.boxShadow = 'none'
-                                    }}
-                                >
-                                    <option value="">Select Class</option>
-                                    {batches.map((batch) => (
-                                        <option key={batch.batch_id} value={batch.batch_id}>
-                                            {batch.batch_name} {batch.start_year} - {batch.expected_end_year || batch.start_year + 3}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-
-                            {/* Student Dropdown */}
-                            <div style={{ marginBottom: '20px' }}>
-                                <label
-                                    style={{
-                                        display: 'block',
-                                        fontSize: '14px',
-                                        fontWeight: 500,
-                                        color: '#374151',
-                                        marginBottom: '8px'
-                                    }}
-                                >
-                                    Student <span style={{ color: '#ef4444' }}>*</span>
-                                </label>
-                                <select
-                                    required
-                                    value={leaveFormData.student_id}
-                                    onChange={(e) => setLeaveFormData({ ...leaveFormData, student_id: e.target.value })}
-                                    disabled={!leaveFormData.batch_id}
-                                    style={{
-                                        width: '100%',
-                                        padding: '10px 12px',
-                                        border: '1px solid #d1d5db',
-                                        borderRadius: '6px',
-                                        fontSize: '14px',
-                                        height: '44px',
-                                        backgroundColor: leaveFormData.batch_id ? '#ffffff' : '#f3f4f6',
-                                        outline: 'none',
-                                        cursor: leaveFormData.batch_id ? 'pointer' : 'not-allowed',
-                                        transition: 'all 0.2s ease'
-                                    }}
-                                    onFocus={(e) => {
-                                        if (leaveFormData.batch_id) {
-                                            e.target.style.borderColor = '#2563eb'
-                                            e.target.style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)'
-                                        }
-                                    }}
-                                    onBlur={(e) => {
-                                        e.target.style.borderColor = '#d1d5db'
-                                        e.target.style.boxShadow = 'none'
-                                    }}
-                                >
-                                    <option value="">Select Student</option>
-                                    {filteredStudents.map((student) => (
-                                        <option key={student.student_id} value={student.student_id}>
-                                            {student.first_name} {student.last_name} ({student.enrollment_number})
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-
-                            {/* From Date */}
-                            <div style={{ marginBottom: '20px' }}>
-                                <label
-                                    style={{
-                                        display: 'block',
-                                        fontSize: '14px',
-                                        fontWeight: 500,
-                                        color: '#374151',
-                                        marginBottom: '8px'
-                                    }}
-                                >
-                                    From Date <span style={{ color: '#ef4444' }}>*</span>
-                                </label>
-                                <div style={{ position: 'relative' }}>
-                                    <FiCalendar
-                                        style={{
-                                            position: 'absolute',
-                                            right: '12px',
-                                            top: '50%',
-                                            transform: 'translateY(-50%)',
-                                            color: '#6b7280',
-                                            pointerEvents: 'none'
-                                        }}
-                                    />
+                        <form onSubmit={handleLeaveSubmit} className="leave-modal-form">
+                            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                                <div>
+                                    <label>From</label>
                                     <input
                                         type="date"
                                         required
                                         value={leaveFormData.from_date}
-                                        onChange={(e) => setLeaveFormData({ ...leaveFormData, from_date: e.target.value })}
-                                        style={{
-                                            width: '100%',
-                                            padding: '10px 40px 10px 12px',
-                                            border: '1px solid #d1d5db',
-                                            borderRadius: '6px',
-                                            fontSize: '14px',
-                                            height: '44px',
-                                            outline: 'none',
-                                            transition: 'all 0.2s ease'
-                                        }}
-                                        onFocus={(e) => {
-                                            e.target.style.borderColor = '#2563eb'
-                                            e.target.style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)'
-                                        }}
-                                        onBlur={(e) => {
-                                            e.target.style.borderColor = '#d1d5db'
-                                            e.target.style.boxShadow = 'none'
-                                        }}
+                                        onChange={(e) => setLeaveFormData((prev) => ({ ...prev, from_date: e.target.value }))}
                                     />
                                 </div>
-                            </div>
-
-                            {/* To Date */}
-                            <div style={{ marginBottom: '20px' }}>
-                                <label
-                                    style={{
-                                        display: 'block',
-                                        fontSize: '14px',
-                                        fontWeight: 500,
-                                        color: '#374151',
-                                        marginBottom: '8px'
-                                    }}
-                                >
-                                    To Date <span style={{ color: '#ef4444' }}>*</span>
-                                </label>
-                                <div style={{ position: 'relative' }}>
-                                    <FiCalendar
-                                        style={{
-                                            position: 'absolute',
-                                            right: '12px',
-                                            top: '50%',
-                                            transform: 'translateY(-50%)',
-                                            color: '#6b7280',
-                                            pointerEvents: 'none'
-                                        }}
-                                    />
+                                <div>
+                                    <label>To</label>
                                     <input
                                         type="date"
                                         required
                                         value={leaveFormData.to_date}
-                                        onChange={(e) => setLeaveFormData({ ...leaveFormData, to_date: e.target.value })}
-                                        min={leaveFormData.from_date}
-                                        style={{
-                                            width: '100%',
-                                            padding: '10px 40px 10px 12px',
-                                            border: '1px solid #d1d5db',
-                                            borderRadius: '6px',
-                                            fontSize: '14px',
-                                            height: '44px',
-                                            outline: 'none',
-                                            transition: 'all 0.2s ease'
-                                        }}
-                                        onFocus={(e) => {
-                                            e.target.style.borderColor = '#2563eb'
-                                            e.target.style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)'
-                                        }}
-                                        onBlur={(e) => {
-                                            e.target.style.borderColor = '#d1d5db'
-                                            e.target.style.boxShadow = 'none'
-                                        }}
+                                        onChange={(e) => setLeaveFormData((prev) => ({ ...prev, to_date: e.target.value }))}
                                     />
                                 </div>
-                            </div>
-
-                            {/* Leave Type */}
-                            <div style={{ marginBottom: '20px' }}>
-                                <label
-                                    style={{
-                                        display: 'block',
-                                        fontSize: '14px',
-                                        fontWeight: 500,
-                                        color: '#374151',
-                                        marginBottom: '8px'
-                                    }}
-                                >
-                                    Leave Type <span style={{ color: '#ef4444' }}>*</span>
-                                </label>
+                                <div>
+                                    <label>Leave Type</label>
                                 <select
                                     required
                                     value={leaveFormData.leave_type}
-                                    onChange={(e) => setLeaveFormData({ ...leaveFormData, leave_type: e.target.value })}
-                                    style={{
-                                        width: '100%',
-                                        padding: '10px 12px',
-                                        border: '1px solid #d1d5db',
-                                        borderRadius: '6px',
-                                        fontSize: '14px',
-                                        height: '44px',
-                                        backgroundColor: '#ffffff',
-                                        outline: 'none',
-                                        cursor: 'pointer',
-                                        transition: 'all 0.2s ease'
-                                    }}
-                                    onFocus={(e) => {
-                                        e.target.style.borderColor = '#2563eb'
-                                        e.target.style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)'
-                                    }}
-                                    onBlur={(e) => {
-                                        e.target.style.borderColor = '#d1d5db'
-                                        e.target.style.boxShadow = 'none'
-                                    }}
-                                >
-                                    <option value="">Select Leave Type</option>
+                                        onChange={(e) => setLeaveFormData((prev) => ({ ...prev, leave_type: e.target.value }))}
+                                    >
+                                        <option value="">Select leave type</option>
                                     {leaveTypes.map((type) => (
                                         <option key={type} value={type}>
                                             {type}
                                         </option>
                                     ))}
                                 </select>
+                                </div>
                             </div>
 
-                            {/* Reason */}
-                            <div style={{ marginBottom: '24px' }}>
-                                <label
-                                    style={{
-                                        display: 'block',
-                                        fontSize: '14px',
-                                        fontWeight: 500,
-                                        color: '#374151',
-                                        marginBottom: '8px'
-                                    }}
-                                >
-                                    Reason <span style={{ color: '#ef4444' }}>*</span>
-                                </label>
+                            <div>
+                                <label>Reason</label>
                                 <textarea
                                     required
                                     value={leaveFormData.reason}
-                                    onChange={(e) => setLeaveFormData({ ...leaveFormData, reason: e.target.value })}
+                                    onChange={(e) => setLeaveFormData((prev) => ({ ...prev, reason: e.target.value }))}
+                                    rows={3}
                                     placeholder="Enter reason for leave..."
-                                    rows={4}
-                                    style={{
-                                        width: '100%',
-                                        padding: '10px 12px',
-                                        border: '1px solid #d1d5db',
-                                        borderRadius: '6px',
-                                        fontSize: '14px',
-                                        outline: 'none',
-                                        resize: 'vertical',
-                                        transition: 'all 0.2s ease',
-                                        fontFamily: 'inherit'
-                                    }}
-                                    onFocus={(e) => {
-                                        e.target.style.borderColor = '#2563eb'
-                                        e.target.style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)'
-                                    }}
-                                    onBlur={(e) => {
-                                        e.target.style.borderColor = '#d1d5db'
-                                        e.target.style.boxShadow = 'none'
-                                    }}
                                 />
                             </div>
 
-                            {/* Action Buttons */}
-                            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', paddingTop: '8px' }}>
+                            <div className="modal-actions">
                                 <button
                                     type="button"
+                                    className="cancel-btn"
                                     onClick={() => {
                                         setShowApplyModal(false)
-                                        setLeaveFormData({
-                                            batch_id: '',
-                                            student_id: '',
-                                            from_date: '',
-                                            to_date: '',
-                                            leave_type: '',
-                                            reason: ''
-                                        })
+                                        resetForm()
                                     }}
-                                    style={{
-                                        padding: '10px 24px',
-                                        backgroundColor: '#f3f4f6',
-                                        color: '#374151',
-                                        borderRadius: '6px',
-                                        fontSize: '14px',
-                                        fontWeight: '500',
-                                        minWidth: '100px',
-                                        height: '40px',
-                                        border: 'none',
-                                        cursor: 'pointer',
-                                        transition: 'all 0.2s ease'
-                                    }}
-                                    onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#e5e7eb')}
-                                    onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#f3f4f6')}
                                 >
                                     Cancel
                                 </button>
-                                <button
-                                    type="submit"
-                                    style={{
-                                        padding: '10px 24px',
-                                        backgroundColor: '#2563EB',
-                                        color: '#FFFFFF',
-                                        borderRadius: '6px',
-                                        fontSize: '14px',
-                                        fontWeight: '500',
-                                        minWidth: '100px',
-                                        height: '40px',
-                                        border: 'none',
-                                        cursor: 'pointer',
-                                        transition: 'all 0.2s ease',
-                                        boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
-                                    }}
-                                    onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#1D4ED8')}
-                                    onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#2563EB')}
-                                >
+                                <button type="submit" className="submit-btn">
                                     Submit
                                 </button>
                             </div>

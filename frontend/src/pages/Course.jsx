@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useAuth } from '../context/AuthContext'
 import {
     FiBook,
     FiPlus,
@@ -13,17 +14,19 @@ import {
 const API_BASE = 'http://127.0.0.1:5001/api/courses'
 const PROG_API = 'http://127.0.0.1:5001/api/programs'
 const SEM_API = 'http://127.0.0.1:5001/api/semesters'
-const DEPT_API = 'http://127.0.0.1:5001/api/departments'
 
 const Course = () => {
     const [data, setData] = useState([])
+    const [departments, setDepartments] = useState([])
     const [programs, setPrograms] = useState([])
     const [semesters, setSemesters] = useState([])
-    const [departments, setDepartments] = useState([])
     const [loading, setLoading] = useState(true)
     const [showModal, setShowModal] = useState(false)
     const [editingItem, setEditingItem] = useState(null)
     const [searchTerm, setSearchTerm] = useState('')
+    const [filterDepartment, setFilterDepartment] = useState('')
+    const [filterProgram, setFilterProgram] = useState('')
+    const [filterSemester, setFilterSemester] = useState('')
     const [viewMode, setViewMode] = useState('card') // 'card' or 'table'
     const [formData, setFormData] = useState({
         program_id: '',
@@ -37,19 +40,27 @@ const Course = () => {
         description: '',
         status: 'active'
     })
+    const [errors, setErrors] = useState({})
 
     useEffect(() => {
         fetchData()
         fetchPrograms()
-        fetchSemesters()
         fetchDepartments()
+        fetchSemesters()
     }, [])
 
     const fetchData = async () => {
         try {
             const response = await fetch(API_BASE)
             const result = await response.json()
-            setData(result)
+            const sorted = Array.isArray(result)
+                ? [...result].sort((a, b) => {
+                      const aDate = a.created_at ? new Date(a.created_at).getTime() : 0
+                      const bDate = b.created_at ? new Date(b.created_at).getTime() : 0
+                      return bDate - aDate
+                  })
+                : []
+            setData(sorted)
         } catch (error) {
             console.error('Error fetching data:', error)
         } finally {
@@ -67,23 +78,23 @@ const Course = () => {
         }
     }
 
+    const fetchDepartments = async () => {
+        try {
+            const response = await fetch('http://127.0.0.1:5001/api/departments')
+            const result = await response.json()
+            setDepartments(Array.isArray(result) ? result.filter((d) => d.status === 'active') : [])
+        } catch (error) {
+            console.error('Error fetching departments:', error)
+        }
+    }
+
     const fetchSemesters = async () => {
         try {
             const response = await fetch(SEM_API)
             const result = await response.json()
-            setSemesters(result)
+            setSemesters(Array.isArray(result) ? result : [])
         } catch (error) {
             console.error('Error fetching semesters:', error)
-        }
-    }
-
-    const fetchDepartments = async () => {
-        try {
-            const response = await fetch(DEPT_API)
-            const result = await response.json()
-            setDepartments(result.filter(d => d.status === 'active'))
-        } catch (error) {
-            console.error('Error fetching departments:', error)
         }
     }
 
@@ -101,6 +112,7 @@ const Course = () => {
             description: '',
             status: 'active'
         })
+        setErrors({})
         setShowModal(true)
     }
 
@@ -118,6 +130,7 @@ const Course = () => {
             description: item.description || '',
             status: item.status || 'active'
         })
+        setErrors({})
         setShowModal(true)
     }
 
@@ -139,16 +152,44 @@ const Course = () => {
         }
     }
 
+    const validateForm = () => {
+        const validationErrors = {}
+        if (!formData.program_id) validationErrors.program_id = 'Program selection is required.'
+        if (!formData.semester_id) validationErrors.semester_id = 'Semester selection is required.'
+        if (!formData.course_code?.trim()) validationErrors.course_code = 'Course code is required.'
+        if (!formData.course_title?.trim()) validationErrors.course_title = 'Course title is required.'
+        if (!formData.course_type) validationErrors.course_type = 'Course type is required.'
+        const theoryHours = Number(formData.theory_hours)
+        const practicalHours = Number(formData.practical_hours)
+        if (Number.isNaN(theoryHours) || theoryHours < 0) {
+            validationErrors.theory_hours = 'Enter valid theory hours.'
+        }
+        if (Number.isNaN(practicalHours) || practicalHours < 0) {
+            validationErrors.practical_hours = 'Enter valid practical hours.'
+        }
+        setErrors(validationErrors)
+        return Object.keys(validationErrors).length === 0
+    }
+
     const handleSubmit = async (e) => {
         e.preventDefault()
+        if (!validateForm()) {
+            return
+        }
         try {
             const url = editingItem ? `${API_BASE}/${editingItem.course_id}` : API_BASE
             const method = editingItem ? 'PUT' : 'POST'
+            const selectedProgram = programs.find(
+                (prog) => prog.program_id === parseInt(formData.program_id, 10)
+            )
+            const semesterId = formData.semester_id
+                ? parseInt(formData.semester_id, 10)
+                : semesters[0]?.semester_id || null
             const payload = {
                 ...formData,
                 program_id: parseInt(formData.program_id),
-                semester_id: parseInt(formData.semester_id),
-                department_id: parseInt(formData.department_id),
+                semester_id: semesterId,
+                department_id: selectedProgram ? selectedProgram.department_id : parseInt(formData.department_id) || null,
                 theory_hours: parseInt(formData.theory_hours) || 0,
                 practical_hours: parseInt(formData.practical_hours) || 0
             }
@@ -160,6 +201,7 @@ const Course = () => {
             if (response.ok) {
                 setShowModal(false)
                 fetchData()
+                alert(editingItem ? 'Successfully updated' : 'Successfully added')
             } else {
                 const error = await response.json()
                 alert(error.error || 'Failed to save')
@@ -172,14 +214,19 @@ const Course = () => {
 
     const filteredData = data.filter((item) => {
         const term = searchTerm.toLowerCase()
-        if (!term) return true
-        return (
+        const matchesSearch =
+            term === '' ||
             item.course_code?.toLowerCase().includes(term) ||
             item.course_title?.toLowerCase().includes(term) ||
-            item.program_name?.toLowerCase().includes(term) ||
-            item.semester_name?.toLowerCase().includes(term)
-        )
+            item.program_name?.toLowerCase().includes(term)
+        const matchesDepartment = !filterDepartment || String(item.department_id) === filterDepartment
+        const matchesProgram = !filterProgram || String(item.program_id) === filterProgram
+        const matchesSemester = !filterSemester || String(item.semester_id) === filterSemester
+        return matchesSearch && matchesDepartment && matchesProgram && matchesSemester
     })
+
+    const { user } = useAuth()
+    const isAdmin = (user?.userType || '').toLowerCase() === 'admin'
 
     if (loading) {
         return (
@@ -194,37 +241,14 @@ const Course = () => {
     return (
         <div className="w-full" style={{ backgroundColor: '#f5f5f5', minHeight: '100vh' }}>
             {/* Page title */}
-            <div className="mb-6" style={{ marginTop: '20px', marginBottom: '20px' }}>
-                <h1 className="text-2xl font-bold text-gray-800 flex items-center gap-2" style={{ fontSize: '24px', fontWeight: 700, color: '#1f2937' }}>
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3" style={{ marginTop: '20px', marginBottom: '20px' }}>
+                <div className="flex items-center gap-2">
                     <FiBook className="text-blue-600" size={24} />
+                    <h1 className="text-2xl font-bold text-gray-800" style={{ fontSize: '24px', fontWeight: 700, color: '#1f2937' }}>
                     Course Management
                 </h1>
             </div>
-
-            {/* Search + view toggle + Add Course bar */}
-            <div
-                className="bg-white rounded-lg shadow-sm mb-6 flex items-center justify-between"
-                style={{ padding: '12px 16px', border: '1px solid #e5e7eb' }}
-            >
-                {/* Search */}
-                <div className="relative flex-1" style={{ minWidth: '300px' }}>
-                    <FiSearch
-                        className="absolute top-1/2 transform -translate-y-1/2 text-gray-400"
-                        style={{ fontSize: '18px', left: '10px' }}
-                    />
-                    <input
-                        type="text"
-                        placeholder="Search courses..."
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        className="w-full pr-4 py-2 rounded-md text-sm border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                        style={{ height: '40px', paddingLeft: '40px' }}
-                    />
-                </div>
-
-                {/* Right side: view toggles + Add Course */}
-                <div className="flex items-center" style={{ marginLeft: '16px', gap: '8px' }}>
-                    {/* Card view toggle */}
+                <div className="flex items-center gap-2">
                     <button
                         type="button"
                         onClick={() => setViewMode('card')}
@@ -243,8 +267,6 @@ const Course = () => {
                     >
                         <FiGridIcon size={16} />
                     </button>
-
-                    {/* Table view toggle */}
                     <button
                         type="button"
                         onClick={() => setViewMode('table')}
@@ -263,9 +285,9 @@ const Course = () => {
                     >
                         <FiList size={16} />
                     </button>
-
-                    {/* Add Course button */}
+                    {isAdmin && (
                     <button
+                            type="button"
                         onClick={handleCreate}
                         className="inline-flex items-center justify-center px-4 py-2 rounded-md text-sm font-medium transition-colors"
                         style={{
@@ -275,12 +297,92 @@ const Course = () => {
                             color: '#FFFFFF',
                             border: 'none'
                         }}
-                        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#1D4ED8')}
-                        onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#2563EB')}
                     >
-                        <FiPlus className="mr-1" />
+                            <FiPlus size={18} style={{ marginRight: '8px' }} />
                         Add Course
                     </button>
+                    )}
+                </div>
+            </div>
+
+            {/* Search + view toggle + Add Course bar */}
+            <div
+                className="bg-white rounded-lg shadow-sm mb-6 flex flex-wrap items-center gap-3"
+                style={{ padding: '12px 16px', border: '1px solid #e5e7eb' }}
+            >
+                <div className="flex flex-col" style={{ minWidth: '200px' }}>
+                    <span className="text-xs font-medium text-gray-500 mb-1">Search</span>
+                    <div className="relative">
+                        <FiSearch
+                            className="absolute top-1/2 transform -translate-y-1/2 text-gray-400"
+                            style={{ fontSize: '18px', left: '10px' }}
+                        />
+                        <input
+                            type="text"
+                            placeholder="Search courses..."
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            className="w-full pr-4 py-2 rounded-md text-sm border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                            style={{ height: '40px', paddingLeft: '40px' }}
+                        />
+                    </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-6">
+                    <div className="flex flex-col text-xs font-medium text-gray-500">
+                        <span className="mb-1">Department</span>
+                        <select
+                            value={filterDepartment}
+                            onChange={(e) => {
+                                setFilterDepartment(e.target.value)
+                                setFilterProgram('')
+                            }}
+                            className="rounded-md border border-gray-300 bg-white text-sm"
+                            style={{ minWidth: '160px', padding: '6px 10px' }}
+                        >
+                            <option value="">All Departments</option>
+                            {departments.map((dept) => (
+                                <option key={dept.department_id} value={dept.department_id}>
+                                    {dept.department_name}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+                    <div className="flex flex-col text-xs font-medium text-gray-500">
+                        <span className="mb-1">Program</span>
+                        <select
+                            value={filterProgram}
+                            onChange={(e) => setFilterProgram(e.target.value)}
+                            className="rounded-md border border-gray-300 bg-white text-sm"
+                            style={{ minWidth: '160px', padding: '6px 10px' }}
+                        >
+                            <option value="">All Programs</option>
+                            {programs
+                                .filter((prog) =>
+                                    filterDepartment ? String(prog.department_id) === filterDepartment : true
+                                )
+                                .map((prog) => (
+                                    <option key={prog.program_id} value={prog.program_id}>
+                                        {prog.program_name}
+                                    </option>
+                                ))}
+                        </select>
+                    </div>
+                    <div className="flex flex-col text-xs font-medium text-gray-500">
+                        <span className="mb-1">Semester</span>
+                        <select
+                            value={filterSemester}
+                            onChange={(e) => setFilterSemester(e.target.value)}
+                            className="rounded-md border border-gray-300 bg-white text-sm"
+                            style={{ minWidth: '160px', padding: '6px 10px' }}
+                        >
+                            <option value="">All Semesters</option>
+                            {semesters.map((sem) => (
+                                <option key={sem.semester_id} value={sem.semester_id}>
+                                    {sem.semester_name || `Semester ${sem.semester_number}`}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
                 </div>
             </div>
 
@@ -313,7 +415,7 @@ const Course = () => {
                                         {item.course_title}
                                     </p>
 
-                                    {/* Program + semester */}
+                                    {/* Program + Semester */}
                                     <div className="text-sm text-gray-700 space-y-1 mb-2">
                                         <p>
                                             <span className="font-medium">Program: </span>
@@ -321,7 +423,7 @@ const Course = () => {
                                         </p>
                                         <p>
                                             <span className="font-medium">Semester: </span>
-                                            {item.semester_name || '-'}
+                                            {item.semester_name || `Semester ${item.semester_id || '-'}`}
                                         </p>
                                     </div>
 
@@ -351,24 +453,27 @@ const Course = () => {
                                     </div>
 
                                     {/* Actions */}
-                                    <div className="flex items-center justify-end gap-3 mt-2">
+                                {isAdmin && (
+                                    <div className="flex items-center justify-end gap-6 mt-2">
                                         <button
                                             type="button"
                                             onClick={() => handleEdit(item)}
-                                            className="inline-flex items-center justify-center rounded-md text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors"
-                                            style={{ padding: '8px 14px' }}
+                                            className="inline-flex items-center gap-1 text-sm text-blue-600 hover:text-blue-800 focus:outline-none"
                                         >
-                                            Edit
+                                            <FiEdit className="h-4 w-4" />
+                                            <span>Edit</span>
                                         </button>
                                         <button
                                             type="button"
                                             onClick={() => handleDelete(item.course_id)}
-                                            className="inline-flex items-center justify-center rounded-md text-xs font-medium text-red-600 border border-red-200 hover:bg-red-50 transition-colors"
-                                            style={{ padding: '8px 14px' }}
+                                            className="inline-flex items-center gap-1 text-sm text-red-600 hover:text-red-800 focus:outline-none"
+                                            style={{ marginLeft: '10px' }}
                                         >
-                                            Delete
+                                            <FiTrash2 className="h-4 w-4" />
+                                            <span>Delete</span>
                                         </button>
                                     </div>
+                                )}
                                 </div>
                             )
                         })}
@@ -404,9 +509,11 @@ const Course = () => {
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">
                                     Status
                                 </th>
+                                {isAdmin && (
                                 <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wide">
                                     Actions
                                 </th>
+                                )}
                             </tr>
                         </thead>
                         <tbody>
@@ -454,7 +561,7 @@ const Course = () => {
                                                 className="px-6 py-3 whitespace-nowrap text-sm text-gray-500"
                                                 style={{ fontSize: '14px' }}
                                             >
-                                                {item.semester_name || '-'}
+                                                {item.semester_name || `Semester ${item.semester_id || '-'}`}
                                             </td>
                                             <td
                                                 className="px-6 py-3 whitespace-nowrap text-sm text-gray-500"
@@ -479,20 +586,27 @@ const Course = () => {
                                                     {item.status}
                                                 </span>
                                             </td>
+                                        {isAdmin && (
                                             <td className="px-6 py-3 whitespace-nowrap text-right text-sm font-medium">
+                                                <div className="flex items-center justify-end gap-4">
                                                 <button
                                                     onClick={() => handleEdit(item)}
-                                                    className="text-blue-600 hover:text-blue-900 mr-4"
+                                                        className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-800 focus:outline-none"
                                                 >
-                                                    <FiEdit />
+                                                        <FiEdit className="w-4 h-4" />
+                                                        <span>Edit</span>
                                                 </button>
                                                 <button
                                                     onClick={() => handleDelete(item.course_id)}
-                                                    className="text-red-600 hover:text-red-900"
+                                                        className="inline-flex items-center gap-1 text-xs font-medium text-red-600 hover:text-red-800 focus:outline-none"
+                                                        style={{ marginLeft: '10px' }}
                                                 >
-                                                    <FiTrash2 />
+                                                        <FiTrash2 className="w-4 h-4" />
+                                                        <span>Delete</span>
                                                 </button>
+                                                </div>
                                             </td>
+                                        )}
                                         </tr>
                                     )
                                 })
@@ -570,129 +684,19 @@ const Course = () => {
                         </div>
 
                         {/* Form Body */}
-                        <form onSubmit={handleSubmit} style={{ padding: '20px 24px' }}>
-                            {/* Program + Semester */}
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '16px' }}>
-                                <div>
-                                    <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
-                                        Program *
-                                    </label>
-                                    <select
-                                        required
-                                        value={formData.program_id}
-                                        onChange={(e) => setFormData({ ...formData, program_id: e.target.value })}
+                        <form
+                            onSubmit={handleSubmit}
                                         style={{
-                                            width: '100%',
-                                            padding: '10px 12px',
-                                            border: '1px solid #d1d5db',
-                                            borderRadius: '6px',
-                                            fontSize: '14px',
-                                            height: '44px',
-                                            backgroundColor: '#ffffff',
-                                            outline: 'none',
-                                            cursor: 'pointer',
-                                            transition: 'all 0.2s ease'
-                                        }}
-                                        onFocus={(e) => {
-                                            e.target.style.borderColor = '#2563eb'
-                                            e.target.style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)'
-                                        }}
-                                        onBlur={(e) => {
-                                            e.target.style.borderColor = '#d1d5db'
-                                            e.target.style.boxShadow = 'none'
-                                        }}
-                                    >
-                                        <option value="">Select Program</option>
-                                        {programs.map((prog) => (
-                                            <option key={prog.program_id} value={prog.program_id}>
-                                                {prog.program_name}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-                                <div>
-                                    <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
-                                        Semester *
-                                    </label>
-                                    <select
-                                        required
-                                        value={formData.semester_id}
-                                        onChange={(e) => setFormData({ ...formData, semester_id: e.target.value })}
-                                        style={{
-                                            width: '100%',
-                                            padding: '10px 12px',
-                                            border: '1px solid #d1d5db',
-                                            borderRadius: '6px',
-                                            fontSize: '14px',
-                                            height: '44px',
-                                            backgroundColor: '#ffffff',
-                                            outline: 'none',
-                                            cursor: 'pointer',
-                                            transition: 'all 0.2s ease'
-                                        }}
-                                        onFocus={(e) => {
-                                            e.target.style.borderColor = '#2563eb'
-                                            e.target.style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)'
-                                        }}
-                                        onBlur={(e) => {
-                                            e.target.style.borderColor = '#d1d5db'
-                                            e.target.style.boxShadow = 'none'
-                                        }}
-                                    >
-                                        <option value="">Select Semester</option>
-                                        {semesters.map((sem) => (
-                                            <option key={sem.semester_id} value={sem.semester_id}>
-                                                {sem.semester_name || `Semester ${sem.semester_number}`}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-                            </div>
-
-                            {/* Department */}
-                            <div style={{ marginBottom: '16px' }}>
-                                <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
-                                    Department *
-                                </label>
-                                <select
-                                    required
-                                    value={formData.department_id}
-                                    onChange={(e) => setFormData({ ...formData, department_id: e.target.value })}
-                                    style={{
-                                        width: '100%',
-                                        padding: '10px 12px',
-                                        border: '1px solid #d1d5db',
-                                        borderRadius: '6px',
-                                        fontSize: '14px',
-                                        height: '44px',
-                                        backgroundColor: '#ffffff',
-                                        outline: 'none',
-                                        cursor: 'pointer',
-                                        transition: 'all 0.2s ease'
+                                padding: '20px 24px',
+                                maxHeight: 'calc(100vh - 200px)',
+                                overflowY: 'auto'
                                     }}
-                                    onFocus={(e) => {
-                                        e.target.style.borderColor = '#2563eb'
-                                        e.target.style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)'
-                                    }}
-                                    onBlur={(e) => {
-                                        e.target.style.borderColor = '#d1d5db'
-                                        e.target.style.boxShadow = 'none'
-                                    }}
-                                >
-                                    <option value="">Select Department</option>
-                                    {departments.map((dept) => (
-                                        <option key={dept.department_id} value={dept.department_id}>
-                                            {dept.department_name}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-
+                        >
                             {/* Course Code + Title */}
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '16px' }}>
                                 <div>
                                     <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
-                                        Course Code *
+                                    Course Code <span className="text-red-600">*</span>
                                     </label>
                                     <input
                                         type="text"
@@ -725,9 +729,12 @@ const Course = () => {
                                         placeholder="e.g., CS101"
                                     />
                                 </div>
+                                {errors.course_code && (
+                                    <p className="text-xs text-red-600 mt-1">{errors.course_code}</p>
+                                )}
                                 <div>
                                     <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
-                                        Course Title *
+                                        Course Title <span className="text-red-600">*</span>
                                     </label>
                                     <input
                                         type="text"
@@ -757,12 +764,15 @@ const Course = () => {
                                         placeholder="e.g., Introduction to Programming"
                                     />
                                 </div>
+                                {errors.course_title && (
+                                    <p className="text-xs text-red-600 mt-1">{errors.course_title}</p>
+                                )}
                             </div>
 
                             {/* Course Type */}
                             <div style={{ marginBottom: '16px' }}>
                                 <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
-                                    Course Type *
+                                    Course Type <span className="text-red-600">*</span>
                                 </label>
                                 <select
                                     required
@@ -796,17 +806,21 @@ const Course = () => {
                                     <option value="Seminar">Seminar</option>
                                     <option value="Elective">Elective</option>
                                 </select>
+                                {errors.course_type && (
+                                    <p className="text-xs text-red-600 mt-1">{errors.course_type}</p>
+                                )}
                             </div>
 
                             {/* Hours */}
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '16px' }}>
                                 <div>
                                     <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
-                                        Theory Hours
+                                    Theory Hours <span className="text-red-600">*</span>
                                     </label>
                                     <input
                                         type="number"
                                         min="0"
+                                            required
                                         value={formData.theory_hours}
                                         onChange={(e) =>
                                             setFormData({
@@ -833,14 +847,18 @@ const Course = () => {
                                             e.target.style.boxShadow = 'none'
                                         }}
                                     />
+                                    {errors.theory_hours && (
+                                        <p className="text-xs text-red-600 mt-1">{errors.theory_hours}</p>
+                                    )}
                                 </div>
                                 <div>
                                     <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
-                                        Practical Hours
+                                        Practical Hours <span className="text-red-600">*</span>
                                     </label>
                                     <input
                                         type="number"
                                         min="0"
+                                            required
                                         value={formData.practical_hours}
                                         onChange={(e) =>
                                             setFormData({
@@ -867,6 +885,9 @@ const Course = () => {
                                             e.target.style.boxShadow = 'none'
                                         }}
                                     />
+                                    {errors.practical_hours && (
+                                        <p className="text-xs text-red-600 mt-1">{errors.practical_hours}</p>
+                                    )}
                                 </div>
                             </div>
 
@@ -899,6 +920,100 @@ const Course = () => {
                                     }}
                                 />
                             </div>
+
+                            <div style={{ marginBottom: '16px' }}>
+                                <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
+                                    Program <span className="text-red-600">*</span>
+                                </label>
+                                <select
+                                    required
+                                    value={formData.program_id}
+                                    onChange={(e) => {
+                                        const selectedProgram = programs.find(
+                                            (prog) => prog.program_id === parseInt(e.target.value, 10)
+                                        )
+                                        setFormData({
+                                            ...formData,
+                                            program_id: e.target.value,
+                                            department_id: selectedProgram ? selectedProgram.department_id : formData.department_id
+                                        })
+                                    }}
+                                    style={{
+                                        width: '100%',
+                                        padding: '10px 12px',
+                                        border: '1px solid #d1d5db',
+                                        borderRadius: '6px',
+                                        fontSize: '14px',
+                                        height: '44px',
+                                        backgroundColor: '#ffffff',
+                                        outline: 'none',
+                                        cursor: 'pointer',
+                                        transition: 'all 0.2s ease'
+                                    }}
+                                    onFocus={(e) => {
+                                        e.target.style.borderColor = '#2563eb'
+                                        e.target.style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)'
+                                    }}
+                                    onBlur={(e) => {
+                                        e.target.style.borderColor = '#d1d5db'
+                                        e.target.style.boxShadow = 'none'
+                                    }}
+                                >
+                                    <option value="">Select Program</option>
+                                    {programs.map((prog) => (
+                                        <option key={prog.program_id} value={prog.program_id}>
+                                            {prog.program_name}
+                                        </option>
+                                    ))}
+                                </select>
+                                {errors.program_id && (
+                                    <p className="text-xs text-red-600 mt-1">{errors.program_id}</p>
+                                )}
+                            </div>
+
+                    {/* Semester - course is connected to semester */}
+                    <div style={{ marginBottom: '16px' }}>
+                        <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
+                            Semester <span className="text-red-600">*</span>
+                        </label>
+                        <select
+                            required
+                            value={formData.semester_id}
+                            onChange={(e) =>
+                                setFormData({ ...formData, semester_id: e.target.value })
+                            }
+                            style={{
+                                width: '100%',
+                                padding: '10px 12px',
+                                border: '1px solid #d1d5db',
+                                borderRadius: '6px',
+                                fontSize: '14px',
+                                height: '44px',
+                                backgroundColor: '#ffffff',
+                                outline: 'none',
+                                cursor: 'pointer',
+                                transition: 'all 0.2s ease'
+                            }}
+                            onFocus={(e) => {
+                                e.target.style.borderColor = '#2563eb'
+                                e.target.style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)'
+                            }}
+                            onBlur={(e) => {
+                                e.target.style.borderColor = '#d1d5db'
+                                e.target.style.boxShadow = 'none'
+                            }}
+                        >
+                            <option value="">Select Semester</option>
+                            {semesters.map((sem) => (
+                                <option key={sem.semester_id} value={sem.semester_id}>
+                                    {sem.semester_name || `Semester ${sem.semester_number}`}
+                                </option>
+                            ))}
+                        </select>
+                        {errors.semester_id && (
+                            <p className="text-xs text-red-600 mt-1">{errors.semester_id}</p>
+                        )}
+                    </div>
 
                             {/* Status */}
                             <div style={{ marginBottom: '24px' }}>

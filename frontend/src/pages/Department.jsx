@@ -1,9 +1,13 @@
 import { useState, useEffect } from 'react'
+import { useAuth } from '../context/AuthContext'
 import { FiGrid, FiPlus, FiEdit, FiTrash2, FiX, FiSearch, FiGrid as FiGridIcon, FiList } from 'react-icons/fi'
 
 const API_BASE = 'http://127.0.0.1:5001/api/departments'
 
 const Department = () => {
+    const { user } = useAuth()
+    const isAdmin = (user?.userType || '').toLowerCase() === 'admin'
+
     const [data, setData] = useState([])
     const [loading, setLoading] = useState(true)
     const [showModal, setShowModal] = useState(false)
@@ -18,6 +22,7 @@ const Department = () => {
         contact_phone: '',
         status: 'active'
     })
+    const [errors, setErrors] = useState({})
 
     useEffect(() => {
         fetchData()
@@ -48,6 +53,7 @@ const Department = () => {
     const handleCreate = () => {
         setEditingItem(null)
         setFormData({ department_name: '', department_code: '', contact_email: '', contact_phone: '', status: 'active' })
+        setErrors({})
         setShowModal(true)
     }
 
@@ -60,6 +66,7 @@ const Department = () => {
             contact_phone: item.contact_phone || '',
             status: item.status || 'active'
         })
+        setErrors({})
         setShowModal(true)
     }
 
@@ -81,8 +88,28 @@ const Department = () => {
         }
     }
 
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+    const validateForm = () => {
+        const validationErrors = {}
+        if (!formData.department_name || !formData.department_name.trim()) {
+            validationErrors.department_name = 'Department name is required.'
+        }
+        if (!formData.contact_email || !formData.contact_email.trim()) {
+            validationErrors.contact_email = 'Contact email is required.'
+        } else if (!emailRegex.test(formData.contact_email)) {
+            validationErrors.contact_email = 'Enter a valid email address.'
+        }
+
+        setErrors(validationErrors)
+        return Object.keys(validationErrors).length === 0
+    }
+
     const handleSubmit = async (e) => {
         e.preventDefault()
+        if (!validateForm()) {
+            return
+        }
         try {
             const url = editingItem ? `${API_BASE}/${editingItem.department_id}` : API_BASE
             const method = editingItem ? 'PUT' : 'POST'
@@ -94,6 +121,7 @@ const Department = () => {
             if (response.ok) {
                 setShowModal(false)
                 fetchData()
+                alert(editingItem ? 'Successfully updated' : 'Successfully added')
             } else {
                 const error = await response.json()
                 alert(error.error || 'Failed to save')
@@ -103,6 +131,26 @@ const Department = () => {
             alert('Failed to save')
         }
     }
+
+    const toggleButtonBaseStyle = {
+        width: '36px',
+        height: '36px',
+        borderRadius: '8px',
+        border: '1px solid #e5e7eb',
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        cursor: 'pointer',
+        transition: 'all 0.2s ease',
+        boxShadow: '0 4px 10px rgba(15, 23, 42, 0.12)'
+    }
+
+    const getToggleStyle = (active) => ({
+        ...toggleButtonBaseStyle,
+        borderColor: active ? '#1d4ed8' : '#e5e7eb',
+        backgroundColor: active ? '#dbeafe' : '#ffffff',
+        color: active ? '#1d4ed8' : '#475467'
+    })
 
     const filteredData = data.filter((item) => {
         const term = searchTerm.toLowerCase()
@@ -116,21 +164,57 @@ const Department = () => {
 
     return (
         <div className="w-full" style={{ backgroundColor: '#f5f5f5', minHeight: '100vh' }}>
-            {/* Page title */}
-            <div className="mb-6" style={{ marginTop: '20px', marginBottom: '20px' }}>
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3" style={{ marginTop: '20px', marginBottom: '20px' }}>
                 <h1 className="text-2xl font-bold text-gray-800 flex items-center gap-2" style={{ fontSize: '24px', fontWeight: 700, color: '#1f2937' }}>
                     <FiGrid className="text-blue-600" size={24} />
                     Department Management
                 </h1>
+                <div className="flex items-center gap-2">
+                    <button
+                        type="button"
+                        onClick={() => setViewMode('card')}
+                        title="Card view"
+                        style={getToggleStyle(viewMode === 'card')}
+                    >
+                        <FiGridIcon size={16} />
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setViewMode('table')}
+                        title="Table view"
+                        style={getToggleStyle(viewMode === 'table')}
+                    >
+                        <FiList size={16} />
+                    </button>
+                    {isAdmin && (
+                        <button
+                            type="button"
+                            onClick={handleCreate}
+                            className="inline-flex items-center justify-center text-sm font-semibold text-white transition-colors duration-150"
+                            style={{
+                                padding: '9px 18px',
+                                borderRadius: '10px',
+                                backgroundColor: '#2563EB',
+                                border: 'none',
+                                height: '40px',
+                                boxShadow: '0 6px 16px rgba(15, 23, 42, 0.2)',
+                                color: '#ffffff'
+                            }}
+                            onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#1e40af')}
+                            onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#2563EB')}
+                        >
+                            <FiPlus className="mr-1" />
+                            Add Department
+                        </button>
+                    )}
+                </div>
             </div>
 
-            {/* Search + view toggle + Add bar */}
             <div
-                className="bg-white rounded-lg shadow-sm mb-6 flex items-center justify-between"
+                className="bg-white rounded-lg shadow-sm mb-6 flex items-center gap-4"
                 style={{ padding: '12px 16px', border: '1px solid #e5e7eb' }}
             >
-                {/* Search */}
-                <div className="relative flex-1" style={{ minWidth: '300px' }}>
+                <div className="relative flex-1" style={{ minWidth: '260px' }}>
                     <FiSearch
                         className="absolute top-1/2 transform -translate-y-1/2 text-gray-400"
                         style={{ fontSize: '18px', left: '10px' }}
@@ -143,68 +227,6 @@ const Department = () => {
                         className="w-full pr-4 py-2 rounded-md text-sm border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                         style={{ height: '40px', paddingLeft: '40px' }}
                     />
-                </div>
-
-                {/* Right side: view toggles + Add Department */}
-                <div className="flex items-center" style={{ marginLeft: '16px', gap: '8px' }}>
-                    {/* Card view toggle */}
-                    <button
-                        type="button"
-                        onClick={() => setViewMode('card')}
-                        style={{
-                            width: '32px',
-                            height: '32px',
-                            borderRadius: '6px',
-                            border: '1px solid #e5e7eb',
-                            backgroundColor: viewMode === 'card' ? '#2563EB' : '#ffffff',
-                            color: viewMode === 'card' ? '#ffffff' : '#4b5563',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            cursor: 'pointer'
-                        }}
-                    >
-                        <FiGridIcon size={16} />
-                    </button>
-
-                    {/* Table view toggle */}
-                    <button
-                        type="button"
-                        onClick={() => setViewMode('table')}
-                        style={{
-                            width: '32px',
-                            height: '32px',
-                            borderRadius: '6px',
-                            border: '1px solid #e5e7eb',
-                            backgroundColor: viewMode === 'table' ? '#2563EB' : '#ffffff',
-                            color: viewMode === 'table' ? '#ffffff' : '#4b5563',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            cursor: 'pointer'
-                        }}
-                    >
-                        <FiList size={16} />
-                    </button>
-
-                    {/* Add Department button */}
-                    <button
-                        type="button"
-                        onClick={handleCreate}
-                        className="inline-flex items-center justify-center px-4 py-2 rounded-md text-sm font-medium transition-colors"
-                        style={{
-                            height: '40px',
-                            minWidth: '140px',
-                            backgroundColor: '#2563EB',
-                            color: '#FFFFFF',
-                            border: 'none'
-                        }}
-                        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#1D4ED8')}
-                        onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#2563EB')}
-                    >
-                        <FiPlus className="mr-1" />
-                        Add Department
-                    </button>
                 </div>
             </div>
 
@@ -261,22 +283,23 @@ const Department = () => {
                                 </div>
 
                                 {/* Actions - Edit & Delete on the right with padding */}
-                                <div className="flex items-center justify-end gap-3 mt-2">
+                                <div className="flex items-center justify-end gap-6 mt-2">
                                     <button
                                         type="button"
                                         onClick={() => handleEdit(item)}
-                                        className="inline-flex items-center justify-center rounded-md text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors"
-                                        style={{ padding: '8px 14px' }}
+                                        className="inline-flex items-center gap-1 text-sm text-blue-600 hover:text-blue-800 focus:outline-none"
                                     >
-                                        Edit
+                                        <FiEdit className="h-4 w-4" />
+                                        <span>Edit</span>
                                     </button>
                                     <button
                                         type="button"
                                         onClick={() => handleDelete(item.department_id)}
-                                        className="inline-flex items-center justify-center rounded-md text-xs font-medium text-red-600 border border-red-200 hover:bg-red-50 transition-colors"
-                                        style={{ padding: '8px 14px' }}
+                                        className="inline-flex items-center gap-1 text-sm text-red-600 hover:text-red-800 focus:outline-none"
+                                        style={{ marginLeft: '10px' }}
                                     >
-                                        Delete
+                                        <FiTrash2 className="h-4 w-4" />
+                                        <span>Delete</span>
                                     </button>
                                 </div>
                             </div>
@@ -299,7 +322,9 @@ const Department = () => {
                                 <th className="px-4 py-2 text-left font-medium text-gray-600">Email</th>
                                 <th className="px-4 py-2 text-left font-medium text-gray-600">Phone</th>
                                 <th className="px-4 py-2 text-left font-medium text-gray-600">Status</th>
+                            {isAdmin && (
                                 <th className="px-4 py-2 text-right font-medium text-gray-600">Actions</th>
+                            )}
                             </tr>
                         </thead>
                         <tbody>
@@ -343,24 +368,29 @@ const Department = () => {
                                                 {item.status}
                                             </span>
                                         </td>
-                                        <td className="px-4 py-2 text-right">
-                                            <button
-                                                type="button"
-                                                onClick={() => handleEdit(item)}
-                                                className="inline-flex items-center justify-center rounded-md text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors mr-2"
-                                                style={{ padding: '6px 12px' }}
-                                            >
-                                                Edit
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => handleDelete(item.department_id)}
-                                                className="inline-flex items-center justify-center rounded-md text-xs font-medium text-red-600 border border-red-200 hover:bg-red-50 transition-colors"
-                                                style={{ padding: '6px 12px' }}
-                                            >
-                                                Delete
-                                            </button>
-                                        </td>
+                                        {isAdmin && (
+                                            <td className="px-4 py-2 text-right">
+                                                <div className="flex items-center justify-end gap-4">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleEdit(item)}
+                                                        className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-800 focus:outline-none"
+                                                    >
+                                                        <FiEdit className="w-4 h-4" />
+                                                        <span>Edit</span>
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleDelete(item.department_id)}
+                                                        className="inline-flex items-center gap-1 text-xs font-medium text-red-600 hover:text-red-800 focus:outline-none"
+                                                        style={{ marginLeft: '10px' }}
+                                                    >
+                                                        <FiTrash2 className="w-4 h-4" />
+                                                        <span>Delete</span>
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        )}
                                     </tr>
                                 ))
                             )}
@@ -451,6 +481,9 @@ const Department = () => {
                                     placeholder="e.g., Computer Science"
                                     style={{ padding: '10px 14px', height: '44px', fontSize: '14px' }}
                                 />
+                                {errors.department_name && (
+                                    <p className="text-xs text-red-600 mt-1">{errors.department_name}</p>
+                                )}
                             </div>
                             <div style={{ marginBottom: '16px' }}>
                                 <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
@@ -480,6 +513,9 @@ const Department = () => {
                                     placeholder="dept@example.com"
                                     style={{ padding: '10px 14px', height: '44px', fontSize: '14px' }}
                                 />
+                                {errors.contact_email && (
+                                    <p className="text-xs text-red-600 mt-1">{errors.contact_email}</p>
+                                )}
                             </div>
                             <div style={{ marginBottom: '16px' }}>
                                 <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">

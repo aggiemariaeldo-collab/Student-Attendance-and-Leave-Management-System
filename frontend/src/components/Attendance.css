@@ -1,0 +1,502 @@
+.attendance-page {
+    padding-top: 1rem;
+}
+
+.attendance-title {
+    margin-bottom: 0;
+}
+
+.attendance-title h1 {
+    margin-bottom: 0;
+}
+
+.attendance-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-bottom: 1.25rem;
+}
+
+.attendance-day-tabs button {
+    background-color: transparent;
+    border: none;
+    padding: 0;
+}
+
+.attendance-tab-panel {
+    background-color: rgba(255, 255, 255, 0.96);
+    border-radius: 16px;
+    padding: 0.35rem 0.65rem;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
+}
+
+.attendance-tab-panel::after {
+    content: '';
+    display: block;
+    height: 1px;
+    width: 100%;
+    margin-top: 0.35rem;
+    background: linear-gradient(90deg, rgba(37, 99, 235, 0.35), rgba(37, 99, 235, 0));
+}
+
+.attendance-tab-group {
+    gap: 0.9rem;
+    justify-content: flex-end;
+}
+
+.attendance-tab-panel button {
+    border-radius: 999px;
+    font-weight: 600;
+}
+
+.attendance-day-button {
+    border: 1px solid #e0e0e0;
+    background-color: #f9fafb;
+    color: #0f172a;
+    min-width: 125px;
+    padding: 0.75rem 1.4rem;
+    border-radius: 12px;
+    transition: border 0.2s ease, background-color 0.2s ease, transform 0.2s ease;
+    letter-spacing: 0.02em;
+    margin-right: 0.4rem;
+    box-shadow: 0 4px 10px rgba(15, 23, 42, 0.06);
+}
+
+.attendance-day-button:hover {
+    border-color: #2563eb;
+    background-color: #dbeafe;
+    transform: translateY(-1px);
+}
+
+.attendance-day-button.selected {
+    background: linear-gradient(135deg, #1d4ed8, #2563eb);
+    border-color: #1d4ed8;
+    color: #fff;
+    box-shadow: 0 12px 28px rgba(37, 99, 235, 0.35);
+}
+
+.attendance-day-button.current-day:not(.selected) {
+    border-color: #2563eb;
+    color: #2563eb;
+    background-color: #e0e7ff;
+}
+.attendance-table-header h2 {
+    font-size: 1.75rem;
+    margin: 0;
+    color: #111827;
+}
+
+.attendance-table-header {
+    margin-top: 1rem;
+}
+
+.attendance-period-table {
+    margin-top: 1rem;
+}
+.attendance-period-table thead {
+    border-bottom: none;
+}
+
+.attendance-period-row td {
+    border-top: none;
+    border-bottom: none;
+}
+
+.attendance-period-heading {
+    font-size: 1.6rem;
+    font-weight: 600;
+    color: #111827;
+    margin: 0;
+}
+
+.attendance-period-subtitle {
+    font-size: 0.95rem;
+    color: #6b7280;
+    margin: 0.1rem 0 0;
+}
+
+.attendance-period-table {
+    border-collapse: separate;
+    border-spacing: 0 0.85rem;
+}
+
+.attendance-period-table tbody tr {
+    background-color: #f9fafb;
+    border-radius: 0.85rem;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.attendance-period-table tbody tr:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+}
+.attendance-period-table tbody tr.attendance-period-row {
+    margin-bottom: 12px;
+    border-bottom: 1px solid rgba(15,23,42,0.06);
+}
+.attendance-period-table tbody tr.attendance-period-row td {
+    border-bottom: none;
+    padding-bottom: 12px;
+}
+.attendance-day-button.current-day:not(.selected) {
+    border-color: #1d4ed8;
+    color: #1d4ed8;
+    box-shadow: 0 14px 32px rgba(37, 99, 235, 0.22);
+}
+
+.attendance-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: 2rem;
+}
+
+.attendance-period-details {
+    margin-top: 0.25rem;
+}
+
+.period-label {
+    font-weight: 500;
+    margin-bottom: 0.25rem;
+}
+
+.attendance-filters {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-top: 1rem;
+}
+
+.attendance-filter-row {
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    padding: 1rem 1.5rem;
+    border-radius: 20px;
+    background-color: #fff;
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+    border: none;
+    align-items: center;
+}
+
+.attendance-filter-row select {
+    padding: 0.85rem 1rem;
+    border-radius: 0.75rem;
+    border: 1px solid #d1d5db;
+    background-color: #ffffff;
+    font-size: 0.95rem;
+}
+
+.filter-control {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+}
+
+.attendance-table {
+    border-collapse: separate;
+    border-spacing: 0 16px;
+}
+
+.attendance-table tbody tr {
+    background-color: #ffffff;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.attendance-table tbody tr:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.08);
+}
+
+.attendance-table td {
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+}
+
+.attendance-table th:first-child,
+.attendance-table td:first-child {
+    padding-left: 2.5rem;
+}
+
+.attendance-table thead th {
+    color: #111827;
+}
+
+.attendance-table-section {
+    margin-top: 2.5rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.attendance-table-section header h2,
+.attendance-table-section header p {
+    color: #000 !important;
+}
+
+.attendance-top-block {
+    padding-bottom: 2.5rem;
+}
+
+.attendance-heading-block {
+    margin-bottom: 0.8rem;
+}
+
+.attendance-days-block {
+    margin-top: 1.25rem;
+}
+
+.attendance-table-header {
+    margin-top: 3rem;
+}
+
+.attendance-top-block {
+    padding-bottom: 1.5rem;
+}
+
+.attendance-heading-block {
+    margin-bottom: 0.9rem;
+}
+
+.attendance-days-block {
+    margin-top: 1.2rem;
+}
+
+.attendance-table-header {
+    margin-top: 1.75rem;
+}
+
+.attendance-tab-panel {
+    background-color: #fefefe;
+    border-radius: 24px;
+    padding: 0.65rem 1rem;
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    box-shadow: 0 15px 40px rgba(15, 23, 42, 0.12);
+}
+
+.attendance-tab-group {
+    gap: 0.85rem;
+}
+
+.attendance-tab-panel button {
+    border-radius: 999px;
+    font-weight: 600;
+}
+
+.attendance-tab-group { gap: 0.75rem; } /* slightly tighter default gap */
+
+.attendance-day-button {
+    border: 1px solid transparent;
+    background-color: transparent;
+    color: #0f172a;
+    min-width: 110px;
+    padding: 0.6rem 1.25rem; /* increased clickable area but compact */
+    border-radius: 999px; /* pill */
+    transition: background-color 0.18s ease, color 0.18s ease, transform 0.12s ease, box-shadow 0.12s ease;
+    letter-spacing: 0.01em;
+    margin: 0;
+    box-shadow: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.attendance-day-button + .attendance-day-button {
+    margin-left: 0.5rem;
+}
+
+.attendance-day-button:hover {
+    background-color: #f1f5f9;
+    border-color: transparent;
+    transform: translateY(-2px);
+}
+
+.attendance-day-button.selected {
+    background: linear-gradient(180deg, #1e40af 0%, #2563eb 100%);
+    border-color: rgba(30,64,175,0.9);
+    color: #ffffff;
+    box-shadow: 0 8px 24px rgba(37, 99, 235, 0.18);
+    font-weight: 700;
+}
+
+.attendance-day-button.current-day {
+    /* Today indicator when not selected uses subtle blue outline/background */
+    border-color: transparent;
+}
+
+.attendance-day-button.current-day:not(.selected) {
+    background-color: #eef2ff;
+    color: #1e40af;
+    font-weight: 600;
+    box-shadow: 0 6px 18px rgba(14,165,233,0.06);
+}
+
+/* Ensure active+today combination stands out */
+.attendance-day-button.current-day.selected {
+    background: linear-gradient(180deg, #0ea5e9 0%, #2563eb 100%);
+    color: #fff;
+    box-shadow: 0 10px 30px rgba(37,99,235,0.22);
+}
+
+/* Responsive: shrink tab padding on small screens */
+@media (max-width: 640px) {
+    .attendance-day-button { padding: 0.45rem 0.9rem; min-width: 90px; font-size: 13px; }
+    .attendance-tab-group { gap: 0.5rem; }
+}
+
+.attendance-date-label {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: #0f172a;
+    background-color: rgba(37, 99, 235, 0.15);
+    padding: 0.35rem 0.9rem;
+    border-radius: 999px;
+    border: 1px solid rgba(37, 99, 235, 0.25);
+    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.03);
+}
+.attendance-table-section header {
+    color: #000;
+}
+
+.attendance-filters {
+    gap: 1rem;
+}
+
+.filter-select {
+    min-width: 180px;
+    border-radius: 12px;
+    border: 1px solid #d1d5db;
+    padding: 0.65rem 0.9rem;
+    font-size: 0.95rem;
+    font-weight: 500;
+    color: #111827;
+    background-color: #ffffff;
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.filter-select:focus {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25);
+    outline: none;
+}
+
+/* Card utility */
+.card {
+    background-color: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(15,23,42,0.06);
+    padding: 16px;
+}
+
+/* Tabs card adjustments */
+.tabs-card {
+    padding: 12px;
+}
+
+/* Records styling - record card rows */
+.record-card {
+    padding: 12px;
+    border: 1px solid rgba(15,23,42,0.06);
+    border-radius: 10px;
+    background-color: #ffffff;
+    transition: all 0.2s ease;
+}
+.record-card:hover {
+    box-shadow: 0 12px 30px rgba(15,23,42,0.08);
+    transform: translateY(-2px);
+}
+
+/* Buttons */
+.btn-primary, .btn-success, .btn-danger {
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease, transform 0.12s ease;
+    border: none;
+}
+.btn-primary { background: #2563eb; color: #fff; }
+.btn-primary:hover { background: #1d4ed8; transform: translateY(-1px); }
+.btn-success { background: #16a34a; color: #fff; }
+.btn-success:hover { background: #13823a; transform: translateY(-1px); }
+.btn-danger { background: #dc2626; color: #fff; }
+.btn-danger:hover { background: #b91c1c; transform: translateY(-1px); }
+
+/* Records card spacing */
+.records-card .record-card + .record-card {
+    margin-top: 12px;
+}
+
+/* Filters card: ensure filter section appears as a white panel */
+.filters-card {
+    background-color: #ffffff;
+    border: 1px solid #e6edf3;
+    border-radius: 12px;
+    padding: 14px;
+    box-shadow: 0 6px 18px rgba(15,23,42,0.04);
+}
+
+/* Mirror Timetable filter styles for consistent look */
+.filters-card {
+    background-color: #fff;
+    border-radius: 10px;
+    border: 1px solid #e5e7eb;
+    padding: 18px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 16px;
+    align-items: center;
+    box-shadow: 0 4px 10px rgba(15, 23, 42, 0.05);
+}
+
+.filters-card .filter-control {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 160px;
+}
+
+.filters-card .filter-control label {
+    font-size: 11px;
+    font-weight: 600;
+    color: #6b7280;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+.filters-card select,
+.filters-card input {
+    height: 40px;
+    border-radius: 8px;
+    border: 1px solid #d1d5db;
+    padding: 0 12px;
+    font-size: 13px;
+    background-color: #fff;
+    color: #1f2937;
+}
+
+/* Attendance status link */
+.attendance-link {
+    color: #2563eb;
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+}
+.attendance-link:hover {
+    color: #1d4ed8;
+    text-decoration: none;
+}
+
+/* Make attendance-link appear as blue font (explicit) */
+.attendance-link {
+    color: #2563eb;
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+}
